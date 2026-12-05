@@ -168,6 +168,7 @@ class ImageView(QWidget):
         self.axis_unit = unit
         self._data: np.ndarray | None = None
         self._pixel = (1.0, 1.0)  # (y, x) size of one pixel in axis units
+        self._origin = (0.0, 0.0)  # (y, x) of the centre of pixel [0, 0]
         self._overlays: list[Any] = []
         self.profile: LineProfile | None = None
 
@@ -197,18 +198,22 @@ class ImageView(QWidget):
 
     def set_image(self, data: np.ndarray, *, pixel_um: tuple[float, float] | None = None,
                   unit: str = "", cmap: str | None = "gray",
-                  levels: tuple[float, float] | None = None, symmetric: bool = False) -> None:
+                  levels: tuple[float, float] | None = None, symmetric: bool = False,
+                  origin_um: tuple[float, float] = (0.0, 0.0)) -> None:
         """Show ``data`` (2-D real, 2-D complex → hue/brightness, or (ny, nx, 3) RGB).
 
-        ``pixel_um`` is the pixel size ``(y, x)`` in axis units; ``unit`` labels the values;
-        ``symmetric`` sets levels ``±`` the 99.5 % quantile of ``|data|``.
+        ``pixel_um`` is the pixel size ``(y, x)`` in axis units; ``origin_um`` the position
+        ``(y, x)`` of the centre of pixel ``[0, 0]``; ``unit`` labels the values; ``symmetric``
+        sets levels ``±`` the 99.5 % quantile of ``|data|``.
         """
         array = np.asarray(data)
         if np.iscomplexobj(array):
             array = complex_to_rgb(array)
-        previous = None if self._data is None else (self._data.shape[:2], self._pixel)
+        previous = (None if self._data is None
+                    else (self._data.shape[:2], self._pixel, self._origin))
         self._data = array
         self._pixel = tuple(float(v) for v in (pixel_um or (1.0, 1.0)))
+        self._origin = (float(origin_um[0]), float(origin_um[1]))
         if array.ndim == 2 and levels is None:
             finite = array[np.isfinite(array)] if array.dtype.kind == "f" else array.ravel()
             if symmetric:
@@ -220,7 +225,8 @@ class ImageView(QWidget):
             levels = (0, 255)
         self.image_item.setImage(array, autoLevels=False, levels=levels)
         ny, nx = array.shape[:2]
-        self.image_item.setRect(-0.5 * self._pixel[1], -0.5 * self._pixel[0],
+        self.image_item.setRect(self._origin[1] - 0.5 * self._pixel[1],
+                                self._origin[0] - 0.5 * self._pixel[0],
                                 nx * self._pixel[1], ny * self._pixel[0])
         if array.ndim == 2:
             if cmap:
@@ -233,7 +239,7 @@ class ImageView(QWidget):
             if levels is not None:
                 self.histogram.setLevels(*levels)
         self._update_axis_labels(unit)
-        if previous != (array.shape[:2], self._pixel):  # new geometry: show the whole image
+        if previous != (array.shape[:2], self._pixel, self._origin):  # new geometry: show all
             self.plot.autoRange(padding=0.02)
         self._emit_profile()
 
@@ -245,7 +251,7 @@ class ImageView(QWidget):
 
     def to_pixel(self, x: float, y: float) -> tuple[float, float]:
         """Axis coordinates → pixel coordinates ``(row, column)``."""
-        return y / self._pixel[0], x / self._pixel[1]
+        return (y - self._origin[0]) / self._pixel[0], (x - self._origin[1]) / self._pixel[1]
 
     def value_at(self, x: float, y: float) -> Any:
         """Value of the pixel at axis coordinates (None outside)."""
@@ -306,7 +312,8 @@ class ImageView(QWidget):
             rgba[mask] = (color.red(), color.green(), color.blue(), 90)
             graphic = pg.ImageItem(rgba, axisOrder="row-major")
             ny, nx = mask.shape
-            graphic.setRect(-0.5 * self._pixel[1], -0.5 * self._pixel[0], nx * self._pixel[1],
+            graphic.setRect(self._origin[1] - 0.5 * self._pixel[1],
+                            self._origin[0] - 0.5 * self._pixel[0], nx * self._pixel[1],
                             ny * self._pixel[0])
             return graphic
         raise ValueError(f"unknown overlay kind {item.kind!r}")
