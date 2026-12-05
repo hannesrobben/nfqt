@@ -14,13 +14,6 @@ done. A block is added only when at least two GUIs need it (rule 1 of `CLAUDE.md
 
 ## Open
 
-- [ ] Q2: Hover tool tips and rectangle selection on `ImageView` (map editors) [phase: 1]
-  - Priority: low
-  - Size: S
-  - Depends on: first use in nanofactorysystem T193 and MIRA MI-92
-  - Done when: an optional hover callback shows a tool tip for items under the cursor and a rectangle-selection
-    mode emits the selected axis rectangle (IQprep `PositionView` interactions, blueprint B9); tests offscreen.
-
 - [ ] Q3: Sideband circle ROI helper (drag, resize, double click) [phase: 1]
   - Priority: low
   - Size: S
@@ -39,6 +32,7 @@ done. A block is added only when at least two GUIs need it (rule 1 of `CLAUDE.md
 ## Blocked
 
 ## Done
+- [x] Q2: Hover tool tips and rectangle selection on `ImageView` — 2026-12-05 — `set_hover(callback)` / `hover_text`, `set_rect_selection` with a rubber band on a ViewBox subclass emitting `rect_selected((x, y, w, h))`; off by default — commits: `f559d0e`.
 
 - [x] Q1: Repository skeleton and first blocks (OffAxisHolo L10) — 2026-12-05 — `pyproject.toml`, `CLAUDE.md`,
   this file, `WORKLOG.md`, blocks `jobs`, `live`, `events`, `image`, `forms`, `plots`, `docks`, `session`,
