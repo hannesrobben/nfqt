@@ -12,3 +12,11 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** `.venv/Scripts/python -m pytest` (PySide6 6.12.1, pyqtgraph 0.14.0, Python 3.14) → 36 passed
 - **Commits:** faf407e 34211ca 0db7382 
 - **Follow-ups:** Q2, Q3; OffAxisHolo L1 / MIRA MI-91 / NFS T192 build on it
+
+### 2026-12-05 13:36 CET — [L8] Show the whole image when its geometry changes
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/image.py`: `ImageView.set_image` auto-ranges on a new shape or pixel size (found while rendering the OffAxisHolo guide screenshots)
+- **Tests:** `.venv/Scripts/python -m pytest` → 36 passed
+- **Commits:** `5384b2c` fix(image): show the whole image when its geometry changes [L8]
+- **Follow-ups:** –
