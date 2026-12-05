@@ -41,3 +41,13 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** nfqt 40 passed; MIRA GUI 11 passed, OffAxisHolo GUI 51 passed with the changed ViewBox
 - **Commits:** `f559d0e` feat(image): add hover tool tips and rectangle selection to ImageView [Q2]
 - **Follow-ups:** use in the NFS layout map (T193) and MIRA map views when wanted
+
+### 2026-12-05 17:44 CET — [Q4] OffAxisHolo MainWindow on AppWindow
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/app.py`: state hooks `state_from_session` / `state_to_session` / `state_value` / `set_state_value`, `placeholder`, `object_name`, `open_recent`
+  - OffAxisHolo `src/offaxisholo/gui/app.py`: `MainWindow(AppWindow)` (separate commit in that repo)
+  - `TODO.md`: Q4 to Done
+- **Tests:** nfqt 40 passed; OffAxisHolo GUI 51 passed + import hygiene 25 passed; MIRA GUI 11 passed; NFS GUI 31 passed
+- **Commits:** `ed7d3f1` feat(app): add state hooks, placeholder and open_recent to AppWindow [Q4]; OffAxisHolo `2596264` refactor(gui): build MainWindow on nfqt.app.AppWindow [Q4]
+- **Follow-ups:** none

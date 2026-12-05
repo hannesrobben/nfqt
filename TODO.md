@@ -20,18 +20,8 @@ done. A block is added only when at least two GUIs need it (rule 1 of `CLAUDE.md
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
 
-- [ ] Q4: Let `offaxisholo.gui.app.MainWindow` subclass `nfqt.app.AppWindow` (found during MI-91) [phase: 1]
-  - Priority: low
-  - Size: S
-  - Depends on: –
-  - Done when: the OffAxisHolo main window keeps its behaviour and tests but inherits docks, log, operator, session and
-    jobs from `AppWindow` (one implementation).
-
-## In Progress
-
-## Blocked
-
 ## Done
+- [x] Q4: Let `offaxisholo.gui.app.MainWindow` subclass `nfqt.app.AppWindow` — 2026-12-05 — `AppWindow` got state hooks (typed state), placeholder / object name and `open_recent`; the OffAxisHolo window keeps only its own parts (AppState, Source menu, About, logged status, workspace shutdown); all GUI tests of the three repos unchanged and green — commits: nfqt `ed7d3f1`, OffAxisHolo `2596264`.
 - [x] Q2: Hover tool tips and rectangle selection on `ImageView` — 2026-12-05 — `set_hover(callback)` / `hover_text`, `set_rect_selection` with a rubber band on a ViewBox subclass emitting `rect_selected((x, y, w, h))`; off by default — commits: `f559d0e`.
 
 - [x] Q1: Repository skeleton and first blocks (OffAxisHolo L10) — 2026-12-05 — `pyproject.toml`, `CLAUDE.md`,

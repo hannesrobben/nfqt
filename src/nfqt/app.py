@@ -58,12 +58,17 @@ class AppWindow(QMainWindow):
     session_version : int
     session_path, settings : optional
         For tests.
+    placeholder : str, optional
+        Text of the central placeholder before a panel is set.
+    object_name : str, optional
+        Object name of the window (key of the stored layout); default ``<app_name>_main_window``.
 
     Attributes
     ----------
-    state : dict
+    state : dict or object
         Domain state stored in the session (``operator``, ``recent_files`` and whatever the GUI
-        adds).
+        adds). A GUI with a typed state overrides :meth:`state_from_session`,
+        :meth:`state_to_session`, :meth:`state_value` and :meth:`set_state_value` (Q4).
 
     Signals
     -------
@@ -75,20 +80,21 @@ class AppWindow(QMainWindow):
 
     def __init__(self, app_name: str, title: str, *, logger: str = "", session_version: int = 1,
                  session_path: str | Path | None = None, settings: QSettings | None = None,
+                 placeholder: str | None = None, object_name: str | None = None,
                  parent: QWidget | None = None):
         super().__init__(parent)
-        self.setObjectName(f"{app_name}_main_window")
+        self.setObjectName(object_name or f"{app_name}_main_window")
         self.setWindowTitle(title)
         self.settings = settings or QSettings("nanofactory", app_name)
         self.session = Session(session_path or default_session_path(app_name),
                                version=session_version,
                                defaults={"operator": default_operator(), "recent_files": []})
-        self.state: dict = self.session.load()
-        if not self.state.get("operator"):
-            self.state["operator"] = default_operator()
+        self.state = self.state_from_session(self.session.load())
+        if not self.state_value("operator"):
+            self.set_state_value("operator", default_operator())
         self.jobs: dict[str, Job] = {}
         self.docks: dict[str, QDockWidget] = {}
-        self.setCentralWidget(QLabel(self.tr("Open a file (File ▸ Open…)."), self))
+        self.setCentralWidget(QLabel(placeholder or self.tr("Open a file (File ▸ Open…)."), self))
         self.centralWidget().setAlignment(Qt.AlignCenter)
         self.log_dock = LogDock(self, logger=logging.getLogger(logger) if logger else None,
                                 title=self.tr("Log"))
@@ -99,6 +105,23 @@ class AppWindow(QMainWindow):
         restore_window_state(self.settings, self)
         if self.session.last_problem:
             logging.getLogger(logger or __name__).warning(self.session.last_problem)
+
+    # -- state hooks (Q4) -------------------------------------------------------------------
+    def state_from_session(self, data: dict) -> Any:
+        """Domain state from the session file (default: the dict itself)."""
+        return data
+
+    def state_to_session(self, state: Any) -> dict:
+        """JSON form of the domain state for the session file."""
+        return state
+
+    def state_value(self, name: str) -> Any:
+        """One value of the domain state (``operator``, ``recent_files``)."""
+        return self.state.get(name)
+
+    def set_state_value(self, name: str, value: Any) -> None:
+        """Set one value of the domain state."""
+        self.state[name] = value
 
     # -- construction --------------------------------------------------------------------
     def _build_menus(self) -> None:
@@ -130,45 +153,51 @@ class AppWindow(QMainWindow):
         self.cancel_button.clicked.connect(self.cancel_jobs)
         status.addPermanentWidget(self.cancel_button)
         status.addPermanentWidget(QLabel(self.tr("Operator:"), self))
-        self.operator_edit = QLineEdit(self.state["operator"], self)
+        self.operator_edit = QLineEdit(self.state_value("operator"), self)
         self.operator_edit.setMaximumWidth(140)
         self.operator_edit.editingFinished.connect(self._on_operator_edited)
         status.addPermanentWidget(self.operator_edit)
 
     def _fill_recent_menu(self) -> None:
         self.recent_menu.clear()
-        for path in self.state.get("recent_files", []):
+        recent = self.state_value("recent_files") or []
+        for path in recent:
             action = QAction(path, self)
-            action.triggered.connect(lambda _=False, p=path: self.recent_requested.emit(p))
+            action.setData(path)
+            action.triggered.connect(lambda _=False, p=path: self.open_recent(p))
             self.recent_menu.addAction(action)
-        self.recent_menu.setEnabled(bool(self.state.get("recent_files")))
+        self.recent_menu.setEnabled(bool(recent))
 
     # -- API for panels --------------------------------------------------------------------
     @property
     def operator(self) -> str:
         """The operator name."""
-        return self.state["operator"]
+        return self.state_value("operator")
 
     def set_operator(self, name: str) -> None:
         """Change the operator (empty input keeps the old name)."""
         name = name.strip()
-        if name and name != self.state["operator"]:
-            self.state["operator"] = name
+        if name and name != self.state_value("operator"):
+            self.set_state_value("operator", name)
             self.operator_edit.setText(name)
             self.operator_changed.emit(name)
 
     def _on_operator_edited(self) -> None:
         if not self.operator_edit.text().strip():
-            self.operator_edit.setText(self.state["operator"])
+            self.operator_edit.setText(self.state_value("operator"))
             return
         self.set_operator(self.operator_edit.text())
 
     def add_recent(self, path: str | Path) -> None:
         """Record an opened file (most recent first, at most 10)."""
         path = str(path)
-        recent = [path] + [p for p in self.state.get("recent_files", []) if p != path]
-        self.state["recent_files"] = recent[:_MAX_RECENT]
+        recent = [path] + [p for p in (self.state_value("recent_files") or []) if p != path]
+        self.set_state_value("recent_files", recent[:_MAX_RECENT])
         self._fill_recent_menu()
+
+    def open_recent(self, path: str) -> None:
+        """A recent file was chosen: emit ``recent_requested`` (the GUI opens it)."""
+        self.recent_requested.emit(path)
 
     def set_central(self, widget: QWidget) -> None:
         """Replace the central widget."""
@@ -224,7 +253,7 @@ class AppWindow(QMainWindow):
 
     def save_session(self) -> None:
         """Store the domain state and the window layout."""
-        self.session.save(self.state)
+        self.session.save(self.state_to_session(self.state))
         save_window_state(self.settings, self)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
