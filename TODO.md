@@ -27,6 +27,13 @@ done. A block is added only when at least two GUIs need it (rule 1 of `CLAUDE.md
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
 
+- [ ] Q4: Let `offaxisholo.gui.app.MainWindow` subclass `nfqt.app.AppWindow` (found during MI-91) [phase: 1]
+  - Priority: low
+  - Size: S
+  - Depends on: –
+  - Done when: the OffAxisHolo main window keeps its behaviour and tests but inherits docks, log, operator, session and
+    jobs from `AppWindow` (one implementation).
+
 ## In Progress
 
 ## Blocked

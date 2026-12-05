@@ -20,3 +20,14 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** `.venv/Scripts/python -m pytest` → 36 passed
 - **Commits:** `5384b2c` fix(image): show the whole image when its geometry changes [L8]
 - **Follow-ups:** –
+
+### 2026-12-05 13:40 CET — [MI-91] Generic main window and image origins
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/app.py` (new): `AppWindow` (generalised OffAxisHolo window frame)
+  - `src/nfqt/image.py`: `origin_um` in `ImageView.set_image`
+  - `tests/test_app_window.py` (new)
+  - `TODO.md`: new Q4 (OffAxisHolo window to subclass AppWindow)
+- **Tests:** 38 passed
+- **Commits:** `285f0dc`
+- **Follow-ups:** Q4
