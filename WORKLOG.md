@@ -1,0 +1,14 @@
+# WORKLOG
+
+Append-only work log (newest entry at the bottom).
+
+### 2026-12-05 13:04 CET — [L10] Repository skeleton and first building blocks
+- **Status:** done
+- **Changes:**
+  - `pyproject.toml`, `.gitignore` (new): package skeleton
+  - `src/nfqt/{__init__,jobs,live,events,image,forms,plots,docks,session,export}.py` (new): blocks B1–B8
+  - `tests/{conftest,test_import_hygiene,test_session_export,test_jobs_live_events,test_widgets}.py` (new)
+  - `CLAUDE.md`, `TODO.md`, `WORKLOG.md` (new), `README.md`: project files
+- **Tests:** `.venv/Scripts/python -m pytest` (PySide6 6.12.1, pyqtgraph 0.14.0, Python 3.14) → 36 passed
+- **Commits:** faf407e 34211ca 0db7382 
+- **Follow-ups:** Q2, Q3; OffAxisHolo L1 / MIRA MI-91 / NFS T192 build on it
