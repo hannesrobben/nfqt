@@ -2,7 +2,9 @@
 
 :class:`ImageView` shows a 2-D array in a ``PlotItem`` with axes in µm (from the pixel size), a
 histogram / LUT with a colour bar label (unit), a cursor read-out, optional linking of zoom and pan
-with other views, overlays (markers, rectangles, masks) and line profiles.
+with other views, overlays (markers, rectangles, masks) and line profiles; optionally a hover
+tool tip from a callback and a rectangle-selection mode for map editors (Q2, IQprep
+``PositionView`` interactions).
 
 Array convention (all four repositories): axis 0 = y, axis 1 = x; the image is drawn as stored —
 row 0 at the bottom, y up, x to the right (a plain plot of the numbers, no display convention).
@@ -24,7 +26,7 @@ from typing import Any
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QGraphicsRectItem, QLabel, QToolTip, QVBoxLayout, QWidget
 
 __all__ = ["line_profile", "symmetric_levels", "complex_to_rgb", "OverlayItem", "ImageView",
            "LineProfile"]
@@ -149,6 +151,37 @@ class LineProfile(pg.LineSegmentROI):
         self.width = float(width)
 
 
+class _SelectViewBox(pg.ViewBox):
+    """ViewBox whose left drag draws a selection rectangle while ``selecting`` is on."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.selecting = False
+        self.on_selected = None
+        self.band = QGraphicsRectItem()
+        self.band.setPen(pg.mkPen("y", width=1, style=Qt.DashLine))
+        self.band.setBrush(pg.mkBrush(255, 255, 0, 40))
+        self.band.setZValue(1e9)
+        self.band.hide()
+        self.addItem(self.band, ignoreBounds=True)
+
+    def mouseDragEvent(self, ev, axis=None):  # noqa: N802 - Qt naming
+        if not self.selecting or ev.button() != Qt.LeftButton:
+            super().mouseDragEvent(ev, axis)
+            return
+        ev.accept()
+        start = self.mapSceneToView(ev.buttonDownScenePos())
+        end = self.mapSceneToView(ev.scenePos())
+        x0, x1 = sorted((start.x(), end.x()))
+        y0, y1 = sorted((start.y(), end.y()))
+        self.band.setRect(x0, y0, x1 - x0, y1 - y0)
+        self.band.show()
+        if ev.isFinish():
+            self.band.hide()
+            if self.on_selected is not None and x1 > x0 and y1 > y0:
+                self.on_selected((x0, y0, x1 - x0, y1 - y0))
+
+
 class ImageView(QWidget):
     """pyqtgraph image in a plot with physical axes, LUT, cursor read-out and overlays.
 
@@ -158,10 +191,13 @@ class ImageView(QWidget):
         The ROI that changed (after the drag ended).
     profile_changed(object)
         ``(distance, values)`` of the line profile after it changed.
+    rect_selected(object)
+        ``(x, y, width, height)`` in axis units of a rectangle drawn in selection mode (Q2).
     """
 
     roi_changed = Signal(object)
     profile_changed = Signal(object)
+    rect_selected = Signal(object)
 
     def __init__(self, parent: QWidget | None = None, *, title: str = "", unit: str = "µm"):
         super().__init__(parent)
@@ -171,6 +207,7 @@ class ImageView(QWidget):
         self._origin = (0.0, 0.0)  # (y, x) of the centre of pixel [0, 0]
         self._overlays: list[Any] = []
         self.profile: LineProfile | None = None
+        self.hover = None  # callable(x, y, value) -> str | None (Q2)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -179,7 +216,8 @@ class ImageView(QWidget):
         self.readout = QLabel(self)
         layout.addWidget(self.readout)
 
-        self.plot = self.graphics.addPlot(title=title)
+        self.plot = self.graphics.addPlot(title=title, viewBox=_SelectViewBox())
+        self.plot.vb.on_selected = self.rect_selected.emit
         self.plot.setAspectLocked(True)
         self.plot.setLabel("bottom", "x", units=None)
         self.plot.setLabel("left", "y", units=None)
@@ -271,6 +309,37 @@ class ImageView(QWidget):
         if value is not None:
             text += f"   value {np.asarray(value).round(6)} {self.value_unit}"
         self.readout.setText(text)
+        tip = self.hover_text(point.x(), point.y())
+        if tip:
+            QToolTip.showText(self.graphics.mapToGlobal(self.graphics.mapFromScene(pos)), tip,
+                              self.graphics)
+        elif self.hover is not None:
+            QToolTip.hideText()
+
+    # -- interaction (Q2) -----------------------------------------------------------------
+    def set_hover(self, callback) -> None:
+        """Show ``callback(x, y, value)`` as tool tip under the cursor (None or "" = no tip).
+
+        For map editors: e.g. the name of the structure or capture under the cursor. ``None``
+        switches the tool tip off.
+        """
+        self.hover = callback
+
+    def hover_text(self, x: float, y: float) -> str | None:
+        """The tool-tip text at axis coordinates (None without callback or item)."""
+        if self.hover is None:
+            return None
+        text = self.hover(x, y, self.value_at(x, y))
+        return str(text) if text else None
+
+    def set_rect_selection(self, enabled: bool) -> None:
+        """Rectangle-selection mode: a left drag emits ``rect_selected`` instead of panning."""
+        self.plot.vb.selecting = bool(enabled)
+
+    @property
+    def rect_selection(self) -> bool:
+        """True while the rectangle-selection mode is on."""
+        return self.plot.vb.selecting
 
     # -- views ----------------------------------------------------------------------------
     def link(self, other: "ImageView") -> None:

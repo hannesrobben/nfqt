@@ -204,3 +204,78 @@ def test_make_dock_names_the_dock(qtbot):
     qtbot.addWidget(window)
     dock = make_dock(window, QWidget(), "Parameters", "params_dock")
     assert dock.objectName() == "params_dock" and window.findChild(type(dock), "params_dock")
+
+
+# ------------------------------------------------------------------------------- Q2 interaction
+class _Drag:
+    """Minimal stand-in for a pyqtgraph MouseDragEvent in scene coordinates."""
+
+    def __init__(self, vb, start_xy, end_xy, finish, button=None):
+        from PySide6.QtCore import QPointF, Qt
+
+        self._start = vb.mapViewToScene(QPointF(*start_xy))
+        self._end = vb.mapViewToScene(QPointF(*end_xy))
+        self._finish = finish
+        self._button = Qt.LeftButton if button is None else button
+        self.accepted = False
+
+    def button(self):
+        return self._button
+
+    def buttonDownScenePos(self):  # noqa: N802
+        return self._start
+
+    def scenePos(self):  # noqa: N802
+        return self._end
+
+    def isFinish(self):  # noqa: N802
+        return self._finish
+
+    def isStart(self):  # noqa: N802
+        return not self._finish
+
+    def accept(self):
+        self.accepted = True
+
+
+def test_hover_text_from_a_callback(qtbot):
+    from nfqt.image import ImageView
+
+    view = ImageView()
+    qtbot.addWidget(view)
+    view.set_image(np.arange(16.0).reshape(4, 4), pixel_um=(2.0, 2.0))
+    assert view.hover_text(0.0, 0.0) is None  # no callback
+    view.set_hover(lambda x, y, value: f"cell {value:g}" if value is not None and value > 4 else None)
+    assert view.hover_text(2.0, 2.0) == "cell 5"  # row 1, column 1
+    assert view.hover_text(0.0, 0.0) is None and view.hover_text(100.0, 0.0) is None
+    view.set_hover(None)
+    assert view.hover_text(2.0, 2.0) is None
+
+
+def test_rectangle_selection_emits_the_axis_rectangle(qtbot, monkeypatch):
+    from nfqt.image import ImageView
+
+    view = ImageView()
+    qtbot.addWidget(view)
+    view.resize(400, 400)
+    view.show()
+    view.set_image(np.zeros((50, 50)), pixel_um=(1.0, 1.0))
+    selected = []
+    view.rect_selected.connect(selected.append)
+    vb = view.plot.vb
+    assert not view.rect_selection
+    view.set_rect_selection(True)
+    vb.mouseDragEvent(_Drag(vb, (30.0, 25.0), (10.0, 5.0), finish=False))
+    assert vb.band.isVisible() and selected == []
+    event = _Drag(vb, (30.0, 25.0), (10.0, 5.0), finish=True)
+    vb.mouseDragEvent(event)
+    assert event.accepted and not vb.band.isVisible()
+    x, y, w, h = selected[0]
+    assert (x, y, w, h) == pytest.approx((10.0, 5.0, 20.0, 20.0), abs=0.2)  # corners sorted
+    view.set_rect_selection(False)
+    import pyqtgraph as pg
+
+    handled = []
+    monkeypatch.setattr(pg.ViewBox, "mouseDragEvent", lambda self, ev, axis=None: handled.append(ev))
+    vb.mouseDragEvent(_Drag(vb, (30.0, 25.0), (10.0, 5.0), finish=True))  # normal pan / zoom again
+    assert len(selected) == 1 and len(handled) == 1
