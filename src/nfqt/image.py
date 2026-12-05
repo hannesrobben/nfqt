@@ -206,6 +206,7 @@ class ImageView(QWidget):
         array = np.asarray(data)
         if np.iscomplexobj(array):
             array = complex_to_rgb(array)
+        previous = None if self._data is None else (self._data.shape[:2], self._pixel)
         self._data = array
         self._pixel = tuple(float(v) for v in (pixel_um or (1.0, 1.0)))
         if array.ndim == 2 and levels is None:
@@ -232,6 +233,8 @@ class ImageView(QWidget):
             if levels is not None:
                 self.histogram.setLevels(*levels)
         self._update_axis_labels(unit)
+        if previous != (array.shape[:2], self._pixel):  # new geometry: show the whole image
+            self.plot.autoRange(padding=0.02)
         self._emit_profile()
 
     def _update_axis_labels(self, unit: str) -> None:
