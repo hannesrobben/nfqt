@@ -31,3 +31,13 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** 38 passed
 - **Commits:** `285f0dc`
 - **Follow-ups:** Q4
+
+### 2026-12-05 17:39 CET — [Q2] Hover tool tips and rectangle selection on ImageView
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/image.py`: `_SelectViewBox`, `set_hover`, `hover_text`, `set_rect_selection`, `rect_selected`
+  - `tests/test_widgets.py`: hover and rectangle-selection tests
+  - `TODO.md`: Q2 to Done
+- **Tests:** nfqt 40 passed; MIRA GUI 11 passed, OffAxisHolo GUI 51 passed with the changed ViewBox
+- **Commits:** `f559d0e` feat(image): add hover tool tips and rectangle selection to ImageView [Q2]
+- **Follow-ups:** use in the NFS layout map (T193) and MIRA map views when wanted
