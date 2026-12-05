@@ -1,0 +1,66 @@
+# CLAUDE.md
+
+This file gives Claude Code guidance when working in this repository.
+
+## Overview
+
+`nfqt` (src layout, Python ≥ 3.12) holds the **domain-free Qt building blocks** shared by the three GUIs of the
+2PP system with DHM feedback (decision GUI-E1, 2026-12-02): `offaxisholo.gui` (OffAxisHolo), `mira.gui` (MIRA) and
+`nanofactorysystem.gui` (NanoFactorySystem_automated). Created with OffAxisHolo todo L10; designs:
+`OffAxisHolo/docs/gui/DESIGN.md` (L0), `MIRA/docs/gui/DESIGN.md` (MI-90),
+`NanoFactorySystem_automated/docs/design/SYSTEM_GUI.md` (T191). Blueprint of the blocks:
+`Code/Output_Software/50_Blaupause_Bausteine.md` (B1–B8).
+
+Repository: `github.com/hannesrobben/nfqt`, base branch `main`.
+
+Modules (`import nfqt` loads no Qt; import the submodule you use):
+
+| Module | Blocks |
+|---|---|
+| `jobs` | `Job` (one long operation, `progress(fraction, message)` + cancel token like the cores, traceback logged), `LatestOnly` (newest request wins), `Cancelled` |
+| `live` | `FramePump` (latest frame only, stale rule max(2 s, exposure + 1 s); `latest()` or `get(timeout)` subscriptions) |
+| `events` | `QtEventBridge` (core events from worker threads → signal in the GUI thread) |
+| `image` | `ImageView` (pyqtgraph, µm axes, LUT / histogram, read-out, linking, overlays, line profile, full screen), `LineProfile`, pure `line_profile`, `symmetric_levels`, `complex_to_rgb` |
+| `forms` | `ParamForm` / `FieldEditor` (forms from `field(metadata={"ui": …})`, keys = cores' `UI_KEYS`), `field_ui` |
+| `plots` | `BoundedLines` (movable limits that never cross) |
+| `docks` | `LogDock` (logging → dock, thread-safe), `make_dock`, `add_full_screen_action` |
+| `session` | `Session` (atomic JSON, version, `.corrupt` renaming, never device actions), `atomic_write_json`, window-state helpers (Qt-free) |
+| `export` | `export_bundle` (new folder, `.npy` without pickle, `meta.json` with required `method` / `limitations`, figures) (Qt-free) |
+
+## Commands
+
+```bash
+python -m venv .venv && .venv/Scripts/python -m pip install -e ".[test]"   # or: uv sync / uv pip install -e ".[test]"
+.venv/Scripts/python -m pytest        # offscreen (QT_QPA_PLATFORM=offscreen in tests/conftest.py)
+```
+
+## Repository rules
+
+1. **No domain logic.** Nothing about holograms, stages, registration or print runs; such code lives in the GUI
+   package of its repository. A block goes in only when at least two GUIs need it.
+2. Dependencies: PySide6, pyqtgraph, NumPy only. `nfqt` never imports `offaxisholo`, `mira`, `dhmconnect` or
+   `nanofactorysystem` (`tests/test_import_hygiene.py`); cores are used by duck typing.
+3. `import nfqt`, `nfqt.session` and `nfqt.export` load no Qt.
+4. No computation in the GUI thread beyond drawing; long work goes through `Job` / `LatestOnly`.
+5. Code adapted from the colleague's software (permission GUI-E10) carries "Adapted from <project>/<module>
+   (colleague, used with permission)" in its docstring and the commit body; never a 1:1 copy.
+6. Units in names (`_um`, `_s`), axis 0 = y, axis 1 = x, images drawn as stored (no display convention, GUI-E11).
+
+## Maintainer Instructions (Hannes)
+
+The shared rules of `_system/CLAUDE.md` apply unchanged: English everywhere; session start (read `TODO.md`,
+the latest `WORKLOG.md` entries); mandatory append-only `WORKLOG.md` entry per task (timestamp from the system,
+every changed file listed); Definition of Done (criteria met, tests pass, NumPy-style docstrings, no new
+TODO/FIXME, committed and logged); todo handling (In Progress / Blocked / Done with date and SHAs); feature branches
+from `main` (`feat/…`, `fix/…`, `docs/…`), one topic per commit, Conventional Commits with body, `Files:` list and
+`Refs:`; no push, amend, rebase or force-push unless asked; do not edit `## Current Status` / `## Status Update
+Anchor`.
+
+Testing conventions: tests run offscreen without a display and without the four repositories; tests that need
+PySide6 / pytest-qt skip themselves without them; tests write only to `tmp_path`; never weaken assertions to pass.
+
+## Current Status
+No status written yet (file created 2026-12-05).
+
+## Status Update Anchor
+No anchor set yet.
