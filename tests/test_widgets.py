@@ -1,0 +1,206 @@
+"""ParamForm, ImageView, line profiles, BoundedLines and LogDock (offscreen)."""
+
+import enum
+import logging
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+import numpy as np
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pytestqt")
+
+from PySide6.QtWidgets import QMainWindow, QWidget  # noqa: E402
+
+from nfqt.docks import LogDock, make_dock  # noqa: E402
+from nfqt.forms import ParamForm, field_ui  # noqa: E402
+from nfqt.image import (ImageView, OverlayItem, complex_to_rgb, line_profile,  # noqa: E402
+                        symmetric_levels)
+from nfqt.plots import BoundedLines  # noqa: E402
+
+
+def ui(**kw):
+    return {"ui": kw}
+
+
+class Mode(enum.Enum):
+    BLOCK = "block"
+    EMA = "ema"
+
+
+@dataclass(frozen=True)
+class Config:
+    z_um: float = field(default=1.5, metadata=ui(label="Distance", unit="µm", min=-50, max=50,
+                                                 decimals=2, section="Propagation", help="z"))
+    n_frames: int = field(default=16, metadata=ui(min=1, max=64, section="Averaging"))
+    mode: Mode = field(default=Mode.BLOCK, metadata=ui(section="Averaging"))
+    method: str = field(default="fast2d", metadata=ui(choices=["fast2d", "ls"]))
+    piston: bool = True
+    name: str = "a"
+    path: Path = Path("x")
+    limit: Optional[float] = field(default=None, metadata=ui(unit="rad"))
+    shape: tuple = (1, 2)
+    expert: float = field(default=0.1, metadata=ui(advanced=True))
+
+    def validate(self):
+        if self.n_frames > 32 and self.mode is Mode.EMA:
+            raise ValueError("EMA allows at most 32 frames")
+
+
+# ------------------------------------------------------------------------------------ forms
+def test_field_ui_reads_nested_and_flat_metadata():
+    @dataclass
+    class Flat:
+        a: float = field(default=1.0, metadata={"unit": "m", "ui": {"label": "A"}})
+
+    assert field_ui(Flat)["a"] == {"label": "A", "unit": "m"}
+    assert field_ui(Config)["z_um"]["section"] == "Propagation"
+
+
+def test_param_form_builds_sections_and_returns_validated_configs(qtbot):
+    form = ParamForm(Config)
+    qtbot.addWidget(form)
+    assert "expert" not in form.editors  # advanced hidden
+    assert form.editors["z_um"].widget.suffix() == " µm"
+    assert form.editors["shape"].kind == "readonly"
+    changed, invalid = [], []
+    form.changed.connect(changed.append)
+    form.invalid.connect(invalid.append)
+    form.editors["z_um"].widget.setValue(3.25)
+    assert changed[-1].z_um == 3.25 and changed[-1].expert == 0.1
+    form.editors["mode"].widget.setCurrentIndex(1)
+    assert form.value().mode is Mode.EMA
+    form.editors["n_frames"].widget.setValue(40)
+    assert invalid and "EMA" in invalid[-1]
+    assert form.value().n_frames == 16  # last valid value kept
+    form.editors["n_frames"].widget.setValue(16)
+    form.editors["limit"].set_box.setChecked(True)
+    form.editors["limit"].widget.setValue(0.5)
+    assert form.candidate().limit == 0.5
+    form.editors["limit"].set_box.setChecked(False)
+    assert form.candidate().limit is None
+
+
+def test_param_form_set_value_advanced_exclude_and_sections(qtbot):
+    form = ParamForm(Config, show_advanced=True, exclude=["name"],
+                     sections={"Main": ["z_um", "expert"], "Rest": ["method", "path"]})
+    qtbot.addWidget(form)
+    assert set(form.editors) == {"z_um", "expert", "method", "path"}
+    form.set_value(Config(z_um=-2.0, method="ls"))
+    assert form.editors["z_um"].widget.value() == -2.0
+    assert form.editors["method"].widget.currentData() == "ls"
+    assert form.candidate().path == Path("x")
+
+
+def test_param_form_refuses_non_dataclass():
+    with pytest.raises(TypeError):
+        ParamForm(dict)
+
+
+# ------------------------------------------------------------------------------ image helpers
+def test_line_profile_band_mean_and_valid_rule():
+    data = np.tile(np.arange(10, dtype=float), (5, 1))  # value = x
+    d, v = line_profile(data, (2, 0), (2, 9), width_px=3)
+    assert d[-1] == pytest.approx(9.0)
+    assert np.allclose(v, np.arange(10))
+    data[1:4, 5] = np.nan  # whole band invalid at x = 5
+    _, v = line_profile(data, (2, 0), (2, 9), width_px=3)
+    assert np.isnan(v[5]) and np.isfinite(v[4])
+    data[1, 6] = np.nan  # 2 of 3 valid → kept
+    _, v = line_profile(data, (2, 0), (2, 9), width_px=3)
+    assert v[6] == pytest.approx(6.0)
+
+
+def test_symmetric_levels_and_complex_rgb():
+    lo, hi = symmetric_levels(np.array([-3.0, 1.0, np.nan, 2.0]), quantile=1.0)
+    assert (lo, hi) == (-3.0, 3.0)
+    rgb = complex_to_rgb(np.array([[1 + 0j, -1 + 0j], [0j, np.nan]]))
+    assert rgb.shape == (2, 2, 3) and rgb.dtype == np.uint8
+    assert rgb[1, 0].sum() == 0 and rgb[1, 1].sum() == 0  # zero amplitude, invalid
+    assert rgb[0, 0].max() == 255
+
+
+# ------------------------------------------------------------------------------- ImageView
+def test_image_view_axes_values_overlays_and_profile(qtbot):
+    view = ImageView(title="phase")
+    qtbot.addWidget(view)
+    data = np.tile(np.arange(8, dtype=np.float32), (4, 1))
+    view.set_image(data, pixel_um=(0.5, 0.25), unit="rad", symmetric=True)
+    assert view.value_unit == "rad"
+    assert view.value_at(0.25 * 3, 0.5 * 2) == 3.0
+    assert view.value_at(100, 100) is None
+    rect = view.image_item.mapRectToParent(view.image_item.boundingRect())
+    assert rect.width() == pytest.approx(8 * 0.25) and rect.height() == pytest.approx(4 * 0.5)
+    view.set_overlay([OverlayItem("rect", (0, 0, 1, 1)), OverlayItem("point", (0.5, 0.5)),
+                      OverlayItem("polyline", ([0, 1], [0, 1])),
+                      OverlayItem("mask", data > 3)])
+    assert len(view.overlay_items) == 4
+    view.set_overlay([])
+    assert view.overlay_items == []
+    with pytest.raises(ValueError):
+        view.set_overlay([OverlayItem("circle", None)])
+    profiles = []
+    view.profile_changed.connect(profiles.append)
+    view.add_line_profile((0.0, 1.0), (1.75, 1.0), width=0.25)
+    distance, values = view.profile_values()
+    assert distance[-1] == pytest.approx(1.75)
+    assert values[0] == pytest.approx(0.0) and values[-1] == pytest.approx(7.0)
+    assert profiles
+
+
+def test_image_view_complex_and_linking(qtbot):
+    a, b = ImageView(), ImageView()
+    qtbot.addWidget(a)
+    qtbot.addWidget(b)
+    a.set_image(np.exp(1j * np.linspace(0, 3, 12)).reshape(3, 4))
+    assert a.data.shape == (3, 4, 3)
+    a.link(b)
+    a.plot.setXRange(0, 2, padding=0)
+    assert b.plot.viewRange()[0] == pytest.approx([0, 2], abs=1e-6)
+
+
+# --------------------------------------------------------------------------- BoundedLines
+def test_bounded_lines_never_cross(qtbot):
+    import pyqtgraph as pg
+
+    widget = pg.PlotWidget()
+    qtbot.addWidget(widget)
+    lines = BoundedLines(widget.getPlotItem(), [1.0, 2.0, 3.0], bounds=(0.0, 10.0), gap=0.1)
+    lines.lines[1].setValue(5.0)  # beyond its right neighbour
+    assert lines.positions()[1] == pytest.approx(2.9)
+    lines.lines[0].setValue(-1.0)
+    assert lines.positions()[0] == pytest.approx(0.0)
+    lines.set_positions([4.0, 5.0, 6.0])
+    assert lines.positions() == (4.0, 5.0, 6.0)
+    with pytest.raises(ValueError):
+        lines.set_positions([1.0, 1.0, 2.0])
+    with pytest.raises(ValueError):
+        BoundedLines(widget.getPlotItem(), [2.0, 1.0])
+
+
+# --------------------------------------------------------------------------------- docks
+def test_log_dock_shows_records_from_threads(qtbot):
+    import threading
+
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    logger = logging.getLogger("nfqt.test.logdock")
+    dock = LogDock(window, logger=logger)
+    logger.info("hello")
+    t = threading.Thread(target=lambda: logger.error("from worker"))
+    t.start()
+    t.join()
+    qtbot.waitUntil(lambda: len(dock.lines()) == 2, timeout=2000)
+    assert "hello" in dock.lines()[0] and dock.lines()[1].startswith("⚠")
+    dock.detach()
+    logger.info("after detach")
+    assert len(dock.lines()) == 2
+
+
+def test_make_dock_names_the_dock(qtbot):
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    dock = make_dock(window, QWidget(), "Parameters", "params_dock")
+    assert dock.objectName() == "params_dock" and window.findChild(type(dock), "params_dock")
