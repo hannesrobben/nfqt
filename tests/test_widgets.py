@@ -279,3 +279,55 @@ def test_rectangle_selection_emits_the_axis_rectangle(qtbot, monkeypatch):
     monkeypatch.setattr(pg.ViewBox, "mouseDragEvent", lambda self, ev, axis=None: handled.append(ev))
     vb.mouseDragEvent(_Drag(vb, (30.0, 25.0), (10.0, 5.0), finish=True))  # normal pan / zoom again
     assert len(selected) == 1 and len(handled) == 1
+
+
+# ------------------------------------------------------------------------------- Q5 screen fit
+def test_scroll_dock_can_be_smaller_than_its_panel(qtbot):
+    from PySide6.QtWidgets import QScrollArea
+
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    panel = QWidget()
+    panel.setMinimumSize(900, 900)
+    dock = make_dock(window, panel, "Big", "big_dock", scroll=True)
+    assert isinstance(dock.widget(), QScrollArea) and dock.widget().widget() is panel
+    assert dock.minimumSizeHint().height() < 300
+    plain = make_dock(window, QWidget(), "Plain", "plain_dock")
+    assert not isinstance(plain.widget(), QScrollArea)
+
+
+def test_fit_to_screen_clamps_and_centres(qtbot):
+    from PySide6.QtGui import QGuiApplication
+
+    from nfqt.docks import fit_to_screen
+
+    avail = QGuiApplication.primaryScreen().availableGeometry()
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    window.resize(avail.width() + 500, avail.height() + 500)
+    window.move(avail.x() + 300, avail.y() + 400)
+    window.show()
+    fit_to_screen(window)
+    frame = window.frameGeometry()
+    assert avail.contains(frame.topLeft()) and avail.contains(frame.bottomRight())
+    fit_to_screen(window, center=True, fraction=0.5)
+    assert abs(window.width() - avail.width() * 0.5) <= 2
+    assert avail.contains(window.frameGeometry())
+
+
+def test_app_window_restored_too_large_fits_the_screen(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+    from PySide6.QtGui import QGuiApplication
+
+    from nfqt.app import AppWindow
+
+    avail = QGuiApplication.primaryScreen().availableGeometry()
+    settings = QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat)
+    first = AppWindow("q5test", "Q5", session_path=tmp_path / "s.json", settings=settings)
+    qtbot.addWidget(first)
+    first.resize(avail.width() + 400, avail.height() + 400)
+    first.save_session()
+    second = AppWindow("q5test", "Q5", session_path=tmp_path / "s.json", settings=settings)
+    qtbot.addWidget(second)
+    second.show()
+    assert avail.contains(second.frameGeometry())

@@ -21,7 +21,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (QDockWidget, QLabel, QLineEdit, QMainWindow, QProgressBar,
                                QPushButton, QWidget)
 
-from .docks import LogDock, make_dock
+from .docks import LogDock, fit_to_screen, make_dock
 from .jobs import Job
 from .session import Session, restore_window_state, save_window_state
 
@@ -102,7 +102,8 @@ class AppWindow(QMainWindow):
         self.docks["log"] = self.log_dock
         self._build_status_bar()
         self._build_menus()
-        restore_window_state(self.settings, self)
+        self._layout_restored = restore_window_state(self.settings, self)
+        self._fitted = False
         if self.session.last_problem:
             logging.getLogger(logger or __name__).warning(self.session.last_problem)
 
@@ -204,9 +205,13 @@ class AppWindow(QMainWindow):
         self.setCentralWidget(widget)
 
     def add_dock(self, widget: QWidget, title: str, name: str,
-                 area: Qt.DockWidgetArea = Qt.RightDockWidgetArea) -> QDockWidget:
-        """Add a named, floatable dock and its toggle to the View menu."""
-        dock = make_dock(self, widget, title, f"{name}_dock", area)
+                 area: Qt.DockWidgetArea = Qt.RightDockWidgetArea, *,
+                 scroll: bool = False) -> QDockWidget:
+        """Add a named, floatable dock and its toggle to the View menu.
+
+        ``scroll=True`` puts the widget into a scroll area (see :func:`nfqt.docks.make_dock`).
+        """
+        dock = make_dock(self, widget, title, f"{name}_dock", area, scroll=scroll)
         self.docks[name] = dock
         self.view_menu.addAction(dock.toggleViewAction())
         return dock
@@ -255,6 +260,14 @@ class AppWindow(QMainWindow):
         """Store the domain state and the window layout."""
         self.session.save(self.state_to_session(self.state))
         save_window_state(self.settings, self)
+
+    def showEvent(self, event) -> None:  # noqa: N802 - Qt API
+        """On the first show keep the window on the screen (Q5): a restored layout is
+        clamped to the available area, a first start gets 85 % of it, centred."""
+        super().showEvent(event)
+        if not self._fitted:
+            self._fitted = True
+            fit_to_screen(self, center=not self._layout_restored)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
         """Cancel jobs, call ``shutdown`` hooks, save the session."""
