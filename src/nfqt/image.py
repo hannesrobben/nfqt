@@ -199,7 +199,11 @@ class ImageView(QWidget):
     profile_changed = Signal(object)
     rect_selected = Signal(object)
 
-    def __init__(self, parent: QWidget | None = None, *, title: str = "", unit: str = "µm"):
+    #: Largest width of the histogram next to the image in px (the colour bar stays fully visible).
+    HISTOGRAM_WIDTH_PX = 36
+
+    def __init__(self, parent: QWidget | None = None, *, title: str = "", unit: str = "µm",
+                 placeholder: str = "No image"):
         super().__init__(parent)
         self.axis_unit = unit
         self._data: np.ndarray | None = None
@@ -225,8 +229,18 @@ class ImageView(QWidget):
         self.plot.addItem(self.image_item)
         self.histogram = pg.HistogramLUTItem(image=self.image_item)
         self.graphics.addItem(self.histogram)
+        # readability (Q7): plain axis values, a slim histogram, a colour bar without stop markers
+        from .plots import plain_axes
+
+        plain_axes(self.plot)
+        self.histogram.axis.enableAutoSIPrefix(False)
+        self.histogram.vb.setMaximumWidth(self.HISTOGRAM_WIDTH_PX)
+        self.histogram.gradient.showTicks(False)
+        self.placeholder_item = pg.TextItem(placeholder, color=(170, 170, 170), anchor=(0.5, 0.5))
+        self.plot.addItem(self.placeholder_item, ignoreBounds=True)
         self.plot.scene().sigMouseMoved.connect(self._on_mouse_moved)
         self._update_axis_labels("")
+        self._show_empty(True)
 
     # -- data -----------------------------------------------------------------------------
     @property
@@ -245,6 +259,7 @@ class ImageView(QWidget):
         sets levels ``±`` the 99.5 % quantile of ``|data|``.
         """
         array = np.asarray(data)
+        self._show_empty(False)
         if np.iscomplexobj(array):
             array = complex_to_rgb(array)
         previous = (None if self._data is None
@@ -274,12 +289,29 @@ class ImageView(QWidget):
                                                         pg.ColorMap([0, 1], [(0, 0, 0), (255, 255, 255)]))
                 except Exception:  # noqa: BLE001 - unknown map name: keep the current LUT
                     pass
+                self.histogram.gradient.showTicks(False)  # setColorMap adds the stop markers again
             if levels is not None:
                 self.histogram.setLevels(*levels)
         self._update_axis_labels(unit)
         if previous != (array.shape[:2], self._pixel, self._origin):  # new geometry: show all
             self.plot.autoRange(padding=0.02)
         self._emit_profile()
+
+    def clear_image(self) -> None:
+        """Remove the image and show the placeholder again."""
+        self._data = None
+        self.image_item.clear()
+        self._show_empty(True)
+
+    def _show_empty(self, empty: bool) -> None:
+        """Placeholder text instead of axes and histogram while there is no image."""
+        self.placeholder_item.setVisible(empty)
+        self.histogram.setVisible(not empty)
+        for name in ("left", "bottom"):
+            self.plot.showAxis(name, not empty)
+        if empty:
+            self.placeholder_item.setPos(0, 0)
+            self.plot.setRange(xRange=(-1, 1), yRange=(-1, 1), padding=0)
 
     def _update_axis_labels(self, unit: str) -> None:
         self.value_unit = unit

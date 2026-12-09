@@ -279,3 +279,29 @@ def test_rectangle_selection_emits_the_axis_rectangle(qtbot, monkeypatch):
     monkeypatch.setattr(pg.ViewBox, "mouseDragEvent", lambda self, ev, axis=None: handled.append(ev))
     vb.mouseDragEvent(_Drag(vb, (30.0, 25.0), (10.0, 5.0), finish=True))  # normal pan / zoom again
     assert len(selected) == 1 and len(handled) == 1
+
+
+def test_image_view_reads_plainly_and_shows_a_placeholder(qtbot):
+    """Q7: no "(x0.001)" axis scaling, a placeholder instead of empty axes, a slim colour bar."""
+    from nfqt.plots import plain_axes
+
+    view = ImageView(title="Hologram", placeholder="Open a hologram")
+    qtbot.addWidget(view)
+    assert view.placeholder_item.isVisible() and view.placeholder_item.toPlainText() == "Open a hologram"
+    assert not view.histogram.isVisible() and not view.plot.getAxis("left").isVisible()
+    view.set_image(np.full((4, 4), 0.3), pixel_um=(0.1, 0.1), unit="rad", cmap="viridis")
+    assert not any(tick.isVisible() for tick in view.histogram.gradient.ticks)
+    assert not view.placeholder_item.isVisible() and view.histogram.isVisible()
+    assert view.plot.getAxis("left").isVisible()
+    for axis in (view.plot.getAxis("left"), view.plot.getAxis("bottom"), view.histogram.axis):
+        assert axis.autoSIPrefix is False
+    assert view.histogram.vb.maximumWidth() <= 40
+    view.clear_image()
+    assert view.placeholder_item.isVisible() and view.data is None
+
+    import pyqtgraph as pg
+
+    plot = pg.PlotWidget()
+    qtbot.addWidget(plot)
+    plain_axes(plot)
+    assert all(plot.getPlotItem().getAxis(n).autoSIPrefix is False for n in ("left", "bottom"))
