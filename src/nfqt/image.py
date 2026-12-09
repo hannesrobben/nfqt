@@ -304,11 +304,13 @@ class ImageView(QWidget):
         self._show_empty(True)
 
     def _show_empty(self, empty: bool) -> None:
-        """Placeholder text instead of axes and histogram while there is no image."""
+        """Placeholder text instead of the histogram while there is no image.
+
+        The axes stay visible: showing or hiding them changes the view box geometry, which
+        shifts views linked to this one by a fraction of a pixel.
+        """
         self.placeholder_item.setVisible(empty)
         self.histogram.setVisible(not empty)
-        for name in ("left", "bottom"):
-            self.plot.showAxis(name, not empty)
         if empty:
             self.placeholder_item.setPos(0, 0)
             self.plot.setRange(xRange=(-1, 1), yRange=(-1, 1), padding=0)

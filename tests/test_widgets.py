@@ -288,7 +288,8 @@ def test_image_view_reads_plainly_and_shows_a_placeholder(qtbot):
     view = ImageView(title="Hologram", placeholder="Open a hologram")
     qtbot.addWidget(view)
     assert view.placeholder_item.isVisible() and view.placeholder_item.toPlainText() == "Open a hologram"
-    assert not view.histogram.isVisible() and not view.plot.getAxis("left").isVisible()
+    assert not view.histogram.isVisible()
+    assert view.plot.getAxis("left").isVisible()  # axes stay: toggling them shifts linked views
     view.set_image(np.full((4, 4), 0.3), pixel_um=(0.1, 0.1), unit="rad", cmap="viridis")
     assert not any(tick.isVisible() for tick in view.histogram.gradient.ticks)
     assert not view.placeholder_item.isVisible() and view.histogram.isVisible()
