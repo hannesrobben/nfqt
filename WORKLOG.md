@@ -51,3 +51,13 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** nfqt 40 passed; OffAxisHolo GUI 51 passed + import hygiene 25 passed; MIRA GUI 11 passed; NFS GUI 31 passed
 - **Commits:** `ed7d3f1` feat(app): add state hooks, placeholder and open_recent to AppWindow [Q4]; OffAxisHolo `2596264` refactor(gui): build MainWindow on nfqt.app.AppWindow [Q4]
 - **Follow-ups:** none
+
+### 2026-12-09 19:24 CET — [Q6] Status line after a finished job
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/app.py`: `AppWindow.run_job` replaces its own busy text with "Done: <description>" on success
+  - `tests/test_app_window.py`: regression test
+  - `TODO.md`: Q6 to Done
+- **Tests:** nfqt 41 passed (offscreen)
+- **Commits:** `7135e4d` fix(app): replace the busy text of a finished job with "Done" [Q6]
+- **Follow-ups:** none; branch `fix/job-status-done` from `main`, independent of `feat/q5-fit-screen`
