@@ -51,3 +51,14 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** nfqt 40 passed; OffAxisHolo GUI 51 passed + import hygiene 25 passed; MIRA GUI 11 passed; NFS GUI 31 passed
 - **Commits:** `ed7d3f1` feat(app): add state hooks, placeholder and open_recent to AppWindow [Q4]; OffAxisHolo `2596264` refactor(gui): build MainWindow on nfqt.app.AppWindow [Q4]
 - **Follow-ups:** none
+
+### 2026-12-09 23:27 CET — [Q7] Readable ImageView
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/image.py`: plain axes (no "(x0.001)" SI prefix), `HISTOGRAM_WIDTH_PX = 36`, gradient stop markers hidden (also after `setColorMap`), "No image" placeholder (`placeholder=` argument), `clear_image()`; axes stay visible while empty
+  - `src/nfqt/plots.py`: `plain_axes(plot)` helper, exported
+  - `tests/test_widgets.py`: test for axes, colour-bar width, ticks, placeholder and `plain_axes`
+  - `TODO.md`: Q7 to Done
+- **Tests:** nfqt 41 passed; with a temporary merge of Q5 + Q6 + Q7: nfqt 45 passed, OffAxisHolo GUI 63 passed (first version failed `test_views_show_all_stages_linked_with_stats_and_profile` by -0.0019 because toggling the axes moved linked views; fixed in `8c7f816`); MIRA GUI 13 passed; NFS GUI 31 passed. Screenshot before/after checked.
+- **Commits:** `6727b9c` feat(image): plain axes, slim colour bar and a placeholder in ImageView [Q7]; `8c7f816` fix(image): keep the axes of an empty ImageView visible [Q7]
+- **Follow-ups:** `tests/test_widgets.py` conflicts textually with Q5 when merged (both append tests at the end): keep both sides. The GUIs use `plain_axes` on their own PlotWidgets after this merge (MIRA MI-106, OffAxisHolo L29, NFS T230).
