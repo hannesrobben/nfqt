@@ -61,3 +61,21 @@ def test_image_view_origin(qtbot):
     assert view.value_at(-2.0 + 0.5, 10.0) == 1.0  # row 0, column 1
     rect = view.image_item.mapRectToParent(view.image_item.boundingRect())
     assert rect.left() == pytest.approx(-2.25) and rect.top() == pytest.approx(9.75)
+
+
+def test_a_finished_job_does_not_leave_its_busy_text(qtbot, tmp_path):
+    """Regression (Q6): "Registering…" stayed in the status line after the job had finished."""
+    win = _window(tmp_path, qtbot)
+    job = win.run_job("x", lambda cancel, progress: 1, description="Registering…")
+    with qtbot.waitSignal(job.finished, timeout=3000):
+        pass
+    assert win.status_text.text() == "Done: Registering"
+
+    def own_message(result):
+        win.show_status("3 tiles registered")
+
+    job = win.run_job("y", lambda cancel, progress: 1, on_success=own_message,
+                      description="Registering…")
+    with qtbot.waitSignal(job.finished, timeout=3000):
+        pass
+    assert win.status_text.text() == "3 tiles registered"  # a panel's own message is kept

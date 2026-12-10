@@ -223,7 +223,13 @@ class AppWindow(QMainWindow):
     def run_job(self, area: str, operation: Callable[[threading.Event, Any], Any], *,
                 on_success: Callable[[Any], None] | None = None,
                 description: str = "") -> Job | None:
-        """Run ``operation(cancel, progress)`` in a background job (one per ``area``)."""
+        """Run ``operation(cancel, progress)`` in a background job (one per ``area``).
+
+        ``description`` is shown while the job runs. When it succeeds and the status line still
+        shows the job's own text (``description`` or its last progress message), that text is
+        replaced by "Done: <description>", so a finished job never looks busy; a message set by
+        ``on_success`` is kept.
+        """
         running = self.jobs.get(area)
         if running is not None and running.isRunning():
             self.show_status(self.tr("Busy: wait for the running job or cancel it."))
@@ -235,10 +241,23 @@ class AppWindow(QMainWindow):
         self.cancel_button.show()
         if description:
             self.show_status(description)
-        job.progress.connect(lambda f, m: (self.progress.setValue(int(f * 1000)),
-                                           m and self.status_text.setText(m)))
+        busy_texts = {description} if description else set()
+
+        def on_progress(fraction, message):
+            self.progress.setValue(int(fraction * 1000))
+            if message:
+                busy_texts.add(message)
+                self.status_text.setText(message)
+
+        def on_done(_result):
+            if busy_texts and self.status_text.text() in busy_texts:
+                name = (description or "").rstrip("…. ")
+                self.show_status(self.tr("Done: ") + name if name else self.tr("Done."))
+
+        job.progress.connect(on_progress)
         if on_success is not None:
             job.succeeded.connect(on_success)
+        job.succeeded.connect(on_done)
         job.failed.connect(lambda msg: self.show_status(self.tr("Failed: ") + msg))
         job.cancelled.connect(lambda: self.show_status(self.tr("Cancelled.")))
         job.finished.connect(self._job_finished)

@@ -63,3 +63,12 @@ Append-only work log (newest entry at the bottom).
 - **Commits:** `c2cf201` feat(docks): add scrolling docks and keep windows on the screen [Q5]
 - **Follow-ups:** MIRA and NFS GUIs may switch their panel docks to `scroll=True`
 
+### 2026-12-09 19:24 CET — [Q6] Status line after a finished job
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/app.py`: `AppWindow.run_job` replaces its own busy text with "Done: <description>" on success
+  - `tests/test_app_window.py`: regression test
+  - `TODO.md`: Q6 to Done
+- **Tests:** nfqt 41 passed (offscreen)
+- **Commits:** `7135e4d` fix(app): replace the busy text of a finished job with "Done" [Q6]
+- **Follow-ups:** none; branch `fix/job-status-done` from `main`, independent of `feat/q5-fit-screen`
