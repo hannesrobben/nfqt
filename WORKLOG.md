@@ -51,3 +51,15 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** nfqt 40 passed; OffAxisHolo GUI 51 passed + import hygiene 25 passed; MIRA GUI 11 passed; NFS GUI 31 passed
 - **Commits:** `ed7d3f1` feat(app): add state hooks, placeholder and open_recent to AppWindow [Q4]; OffAxisHolo `2596264` refactor(gui): build MainWindow on nfqt.app.AppWindow [Q4]
 - **Follow-ups:** none
+
+### 2026-12-07 16:54 CET — [Q5] Scrolling docks and screen fit
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/docks.py`: `make_dock(scroll=)`, `fit_to_screen`
+  - `src/nfqt/app.py`: `add_dock(scroll=)`, screen fit on the first show
+  - `tests/test_widgets.py`: scroll dock, clamp / centre, restored too-large window (fails without the fit)
+  - `TODO.md`: Q5 to Done
+- **Tests:** nfqt 43 passed (offscreen); OffAxisHolo GUI 83 passed with `scroll=True` docks
+- **Commits:** `c2cf201` feat(docks): add scrolling docks and keep windows on the screen [Q5]
+- **Follow-ups:** MIRA and NFS GUIs may switch their panel docks to `scroll=True`
+

@@ -14,10 +14,11 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QDockWidget, QMainWindow, QPlainTextEdit, QWidget
+from PySide6.QtGui import QAction, QGuiApplication
+from PySide6.QtWidgets import (QDockWidget, QFrame, QMainWindow, QPlainTextEdit, QScrollArea,
+                               QWidget)
 
-__all__ = ["QtLogHandler", "LogDock", "make_dock", "add_full_screen_action"]
+__all__ = ["QtLogHandler", "LogDock", "make_dock", "add_full_screen_action", "fit_to_screen"]
 
 _FORMAT = "%(asctime)s %(levelname)-7s %(name)s: %(message)s"
 
@@ -85,12 +86,26 @@ class LogDock(QDockWidget):
 
 
 def make_dock(window: QMainWindow, widget: QWidget, title: str, object_name: str,
-              area: Qt.DockWidgetArea = Qt.RightDockWidgetArea, *, floatable: bool = True
-              ) -> QDockWidget:
-    """Put ``widget`` into a named dock of ``window`` (the name makes ``saveState`` work)."""
+              area: Qt.DockWidgetArea = Qt.RightDockWidgetArea, *, floatable: bool = True,
+              scroll: bool = False) -> QDockWidget:
+    """Put ``widget`` into a named dock of ``window`` (the name makes ``saveState`` work).
+
+    With ``scroll=True`` the widget sits in a frameless, resizable ``QScrollArea``: the dock
+    can then be made smaller than the widget's minimum size (scroll bars appear), so a panel
+    with many controls never forces the window to grow beyond the screen (Q5). The panel
+    itself stays reachable as ``dock.widget().widget()``.
+    """
     dock = QDockWidget(title, window)
     dock.setObjectName(object_name)
-    dock.setWidget(widget)
+    if scroll:
+        area_widget = QScrollArea(dock)
+        area_widget.setObjectName(f"{object_name}_scroll")
+        area_widget.setWidgetResizable(True)
+        area_widget.setFrameShape(QFrame.NoFrame)
+        area_widget.setWidget(widget)
+        dock.setWidget(area_widget)
+    else:
+        dock.setWidget(widget)
     features = QDockWidget.DockWidgetMovable | QDockWidget.DockWidgetClosable
     if floatable:
         features |= QDockWidget.DockWidgetFloatable
@@ -116,3 +131,45 @@ def add_full_screen_action(widget: QWidget, shortcut: str = "F11") -> QAction:
     widget.addAction(action)
     widget.setContextMenuPolicy(Qt.ActionsContextMenu)
     return action
+
+
+def fit_to_screen(window: QWidget, *, fraction: float = 0.85, center: bool = False) -> None:
+    """Keep ``window`` inside the available area of its screen (Q5).
+
+    A geometry restored from ``QSettings`` may come from a larger or another monitor, and a
+    window opened the first time may be larger than a laptop screen. The window is shrunk to
+    at most the available screen size (task bar excluded) and moved so that its title bar is
+    visible. Maximised and full-screen windows are left alone.
+
+    Parameters
+    ----------
+    window : QWidget
+        A top-level window.
+    fraction : float
+        Used with ``center=True``: the window gets this fraction of the available size.
+    center : bool
+        Resize to ``fraction`` of the screen and centre it (first start without stored layout).
+    """
+    if window.isMaximized() or window.isFullScreen():
+        return
+    screen = window.screen() or QGuiApplication.primaryScreen()
+    if screen is None:
+        return
+    avail = screen.availableGeometry()
+    frame = window.frameGeometry()
+    inner = window.geometry()
+    extra_w = max(frame.width() - inner.width(), 0)
+    extra_h = max(frame.height() - inner.height(), 0)
+    max_w, max_h = avail.width() - extra_w, avail.height() - extra_h
+    if center:
+        width, height = int(max_w * fraction), int(max_h * fraction)
+    else:
+        width, height = min(inner.width(), max_w), min(inner.height(), max_h)
+    window.resize(width, height)
+    if center:
+        x = avail.x() + (avail.width() - width - extra_w) // 2
+        y = avail.y() + (avail.height() - height - extra_h) // 2
+    else:
+        x = min(max(frame.x(), avail.x()), avail.right() + 1 - width - extra_w)
+        y = min(max(frame.y(), avail.y()), avail.bottom() + 1 - height - extra_h)
+    window.move(x, y)
