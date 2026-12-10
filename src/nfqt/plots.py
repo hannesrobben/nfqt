@@ -10,7 +10,21 @@ from collections.abc import Sequence
 import pyqtgraph as pg
 from PySide6.QtCore import QObject, Signal
 
-__all__ = ["BoundedLines"]
+__all__ = ["BoundedLines", "plain_axes"]
+
+
+def plain_axes(plot) -> None:
+    """Show axis values as they are, without pyqtgraph's automatic scaling such as "(x0.001)".
+
+    The automatic SI prefix turns 0.3 rad into "300 rad (x0.001)", which operators misread (Q7).
+
+    Parameters
+    ----------
+    plot : pyqtgraph.PlotWidget or pyqtgraph.PlotItem
+    """
+    item = plot.getPlotItem() if hasattr(plot, "getPlotItem") else plot
+    for name in ("left", "bottom", "right", "top"):
+        item.getAxis(name).enableAutoSIPrefix(False)
 
 
 class BoundedLines(QObject):
