@@ -199,6 +199,42 @@ def test_log_dock_shows_records_from_threads(qtbot):
     assert len(dock.lines()) == 2
 
 
+def test_log_dock_filters_by_level_and_copies(qtbot):
+    from PySide6.QtGui import QGuiApplication
+
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    logger = logging.getLogger("nfqt.test.logdock.filter")
+    dock = LogDock(window, logger=logger)
+    logger.info("info line")
+    logger.warning("warning line")
+    logger.error("error line")
+    assert len(dock.lines()) == 3
+    dock.set_filter_level(logging.WARNING)
+    assert [("warning" in l, "error" in l) for l in dock.lines()] == [(True, False), (False, True)]
+    assert dock.filter_box.currentIndex() == 1
+    logger.info("hidden while filtered")
+    logger.error("second error")
+    assert len(dock.lines()) == 3
+    dock.filter_box.setCurrentIndex(2)  # errors only
+    assert len(dock.lines()) == 2 and all(l.startswith("⚠") for l in dock.lines())
+    assert dock.copy_all() == QGuiApplication.clipboard().text() == "\n".join(dock.lines())
+    dock.filter_box.setCurrentIndex(0)
+    assert len(dock.lines()) == 5  # nothing was lost while filtered
+    dock.detach()
+
+
+def test_log_dock_has_a_minimum_height_of_some_lines(qtbot):
+    window = QMainWindow()
+    qtbot.addWidget(window)
+    dock = LogDock(window, logger="nfqt.test.logdock.height")
+    line = dock.text.fontMetrics().lineSpacing()
+    assert dock.text.minimumHeight() >= LogDock.MIN_LINES * line
+    assert dock.start_height() >= LogDock.START_LINES * line
+    assert dock.start_height(12) - dock.start_height(8) == 4 * line
+    dock.detach()
+
+
 def test_make_dock_names_the_dock(qtbot):
     window = QMainWindow()
     qtbot.addWidget(window)

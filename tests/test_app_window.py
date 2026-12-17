@@ -9,7 +9,7 @@ import pytest
 pytest.importorskip("PySide6")
 pytest.importorskip("pytestqt")
 
-from PySide6.QtCore import QSettings  # noqa: E402
+from PySide6.QtCore import QSettings, Qt  # noqa: E402
 
 from nfqt.app import AppWindow  # noqa: E402
 from nfqt.image import ImageView  # noqa: E402
@@ -52,6 +52,41 @@ def test_window_session_operator_recent_and_jobs(qtbot, tmp_path):
     assert state["operator"] == "HR" and state["recent_files"] == ["a.h5"]
     again = _window(tmp_path, qtbot)
     assert again.operator == "HR" and again.recent_menu.isEnabled()
+
+
+def test_log_dock_keeps_its_lines_and_a_stored_layout_wins(qtbot, tmp_path):
+    """Q8: the log is never squeezed below MIN_LINES, size_log_dock only enlarges it to
+    START_LINES, and a stored layout keeps its size."""
+    from PySide6.QtWidgets import QTextEdit
+
+    win = _window(tmp_path, qtbot)
+    win.set_central(QTextEdit())
+    win.resize(1600, 900)
+    win.show()
+    qtbot.waitExposed(win)
+    dock = win.log_dock
+    line = dock.text.fontMetrics().lineSpacing()
+
+    def shows_at_least(n):
+        qtbot.waitUntil(lambda: dock.text.height() // line >= n, timeout=2000)
+
+    win.resizeDocks([dock], [10], Qt.Vertical)  # as small as the user can drag it
+    qtbot.wait(100)
+    assert dock.text.height() // line >= dock.MIN_LINES - 1
+    assert dock.text.height() // line < dock.START_LINES - 1
+    win.size_log_dock()
+    shows_at_least(dock.START_LINES - 1)
+    win.resizeDocks([dock], [dock.start_height(20)], Qt.Vertical)
+    shows_at_least(18)
+    taller = dock.height()
+    win.size_log_dock()
+    assert dock.height() == taller  # only enlarges
+    win.close()
+    again = _window(tmp_path, qtbot)
+    again.set_central(QTextEdit())
+    again.show()
+    qtbot.waitExposed(again)
+    assert abs(again.log_dock.height() - taller) <= line
 
 
 def test_image_view_origin(qtbot):
