@@ -91,3 +91,15 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** none (todo bookkeeping only)
 - **Commits:** see `git log` of branch `docs/q8-log-dock-todo`
 - **Follow-ups:** –
+
+### 2026-12-17 10:40 CET — [Q8] Readable LogDock
+- **Status:** done
+- **Changes:**
+  - `src/nfqt/docks.py`: `LogDock` keeps its records with their level; level filter (`FILTERS`, `set_filter_level`), `copy_all`, minimum height of `MIN_LINES` = 5 lines, `start_height(n_lines)` measured on the shown dock.
+  - `src/nfqt/app.py`: `AppWindow.size_log_dock` (only enlarges) on the first show without a stored layout.
+  - `tests/test_widgets.py`, `tests/test_app_window.py`: filter / copy, minimum height, enlarge-only and stored-layout tests.
+  - `TODO.md`: Q8 → Done.
+- **Tests:** nfqt `pytest tests` 48 passed (nfs venv, offscreen); the new window test fails with `size_log_dock` disabled. OffAxisHolo `tests/gui` 57 passed / 2 skipped against this nfqt (oah venv).
+- **Finding:** on a fresh 1920 × 1080 screen at 100 % the old dock already showed 13 lines; the colleague's 2–6 lines come from the NFS central workspaces' minimum height (565 px) on a small or scaled screen (1280 × 720 logical: window minimum 739 px). The NFS side is T252.
+- **Commits:** `42ccb3b` feat(docks): readable LogDock with level filter and start height [Q8]; bookkeeping in the following `docs(todo)` commit.
+- **Follow-ups:** –
