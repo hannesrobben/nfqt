@@ -282,11 +282,27 @@ class AppWindow(QMainWindow):
 
     def showEvent(self, event) -> None:  # noqa: N802 - Qt API
         """On the first show keep the window on the screen (Q5): a restored layout is
-        clamped to the available area, a first start gets 85 % of it, centred."""
+        clamped to the available area, a first start gets 85 % of it, centred, and the log
+        dock gets :attr:`LogDock.START_LINES` lines (Q8; a stored layout keeps its size)."""
         super().showEvent(event)
         if not self._fitted:
             self._fitted = True
             fit_to_screen(self, center=not self._layout_restored)
+            if not self._layout_restored:
+                self.size_log_dock()
+
+    def size_log_dock(self, n_lines: int | None = None) -> None:
+        """Give the docked log at least ``n_lines`` text lines (default ``LogDock.START_LINES``).
+
+        Only enlarges: a dock that already shows more lines keeps its height. The central widget
+        gives up the height down to its minimum size; a GUI whose workspaces need much height
+        puts them into scroll areas so that the log is not squeezed on small screens.
+        """
+        if self.log_dock.isFloating() or not self.log_dock.isVisible():
+            return
+        wanted = self.log_dock.start_height(n_lines)
+        if self.log_dock.height() < wanted:
+            self.resizeDocks([self.log_dock], [wanted], Qt.Vertical)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - Qt API
         """Cancel jobs, call ``shutdown`` hooks, save the session."""

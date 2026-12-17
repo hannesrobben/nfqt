@@ -12,10 +12,12 @@ Adapted from Albameasure (log field, detachable camera window) and ConfocalStudi
 from __future__ import annotations
 
 import logging
+from collections import deque
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtGui import QAction, QGuiApplication
-from PySide6.QtWidgets import (QDockWidget, QFrame, QMainWindow, QPlainTextEdit, QScrollArea,
+from PySide6.QtGui import QAction, QGuiApplication, QTextCursor
+from PySide6.QtWidgets import (QComboBox, QDockWidget, QFrame, QHBoxLayout, QMainWindow,
+                               QPlainTextEdit, QPushButton, QScrollArea, QStyle, QVBoxLayout,
                                QWidget)
 
 __all__ = ["QtLogHandler", "LogDock", "make_dock", "add_full_screen_action", "fit_to_screen"]
@@ -46,24 +48,60 @@ class QtLogHandler(logging.Handler):
 class LogDock(QDockWidget):
     """Read-only log pane in a dock, attached to a logger.
 
+    A row above the pane offers a level filter (all records the handler receives, warnings and
+    errors, errors only) and "Copy all" (the shown lines to the clipboard). The pane never gets
+    smaller than :attr:`MIN_LINES` text lines; :meth:`start_height` is the height of
+    :attr:`START_LINES` lines, which :class:`nfqt.app.AppWindow` gives the dock on a first start
+    (Q8: a bottom dock without a minimum was squeezed to two lines by the central widget).
+
     Parameters
     ----------
     logger : logging.Logger or str or None
         Logger to attach to (default: the root logger).
     level : int
-        Minimum level shown.
+        Minimum level the handler receives.
     max_lines : int
-        Older lines are dropped above this count.
+        Older records are dropped above this count.
     """
+
+    #: The pane never gets smaller than this many text lines.
+    MIN_LINES = 5
+    #: Height in text lines on a first start (no stored layout).
+    START_LINES = 8
+    #: Entries of the level filter: (label, minimum level shown).
+    FILTERS = (("All", logging.NOTSET), ("Warnings and errors", logging.WARNING),
+               ("Errors", logging.ERROR))
 
     def __init__(self, parent: QWidget | None = None, *, logger: logging.Logger | str | None = None,
                  level: int = logging.INFO, max_lines: int = 5000, title: str = "Log"):
         super().__init__(title, parent)
         self.setObjectName("log_dock")
-        self.text = QPlainTextEdit(self)
+        self._records: deque[tuple[str, int]] = deque(maxlen=int(max_lines))
+        self._shown_level = logging.NOTSET
+        body = QWidget(self)
+        self.filter_box = QComboBox(body)
+        for label, _level in self.FILTERS:
+            self.filter_box.addItem(self.tr(label))
+        self.filter_box.setToolTip(self.tr("Which records the log shows"))
+        self.copy_button = QPushButton(self.tr("Copy all"), body)
+        self.copy_button.setToolTip(self.tr("Copy the shown lines to the clipboard"))
+        self.text = QPlainTextEdit(body)
         self.text.setReadOnly(True)
         self.text.setMaximumBlockCount(int(max_lines))
-        self.setWidget(self.text)
+        self.text.setMinimumHeight(self._lines_height(self.MIN_LINES))
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.filter_box)
+        row.addStretch(1)
+        row.addWidget(self.copy_button)
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(2)
+        layout.addLayout(row)
+        layout.addWidget(self.text, 1)
+        self.setWidget(body)
+        self.filter_box.currentIndexChanged.connect(self._filter_changed)
+        self.copy_button.clicked.connect(self.copy_all)
         self.handler = QtLogHandler(level)
         self.handler.emitter.record.connect(self._append)
         self._logger = logger if isinstance(logger, logging.Logger) else logging.getLogger(logger)
@@ -71,10 +109,51 @@ class LogDock(QDockWidget):
         if self._logger.level == logging.NOTSET or self._logger.level > level:
             self._logger.setLevel(level)
 
+    def _lines_height(self, n_lines: int) -> int:
+        """Height in px of the text pane showing ``n_lines`` lines (font metrics, frame)."""
+        metrics = self.text.fontMetrics()
+        frame = 2 * self.text.frameWidth() + int(2 * self.text.document().documentMargin())
+        return n_lines * metrics.lineSpacing() + frame
+
+    def start_height(self, n_lines: int | None = None) -> int:
+        """Height in px of the whole dock showing ``n_lines`` lines (default :attr:`START_LINES`).
+
+        Title bar and filter row are measured on the shown dock; before it is shown they are
+        estimated from the style and the size hints.
+        """
+        lines = self.START_LINES if n_lines is None else int(n_lines)
+        if self.isVisible() and self.text.height() > 0:
+            chrome = self.height() - self.text.height()
+        else:
+            row = self.filter_box.sizeHint().height()
+            title = self.style().pixelMetric(QStyle.PM_TitleBarHeight)
+            chrome = row + title + 8
+        return self._lines_height(lines) + max(chrome, 0)
+
     def _append(self, text: str, levelno: int) -> None:
         if levelno >= logging.ERROR:
             text = f"⚠ {text}"
-        self.text.appendPlainText(text)
+        self._records.append((text, levelno))
+        if levelno >= self._shown_level:
+            self.text.appendPlainText(text)
+
+    def _filter_changed(self, index: int) -> None:
+        self.set_filter_level(self.FILTERS[index][1])
+
+    def set_filter_level(self, level: int) -> None:
+        """Show only records of at least ``level`` (``logging.NOTSET``: all)."""
+        self._shown_level = int(level)
+        levels = [lv for _label, lv in self.FILTERS]
+        if self._shown_level in levels and self.filter_box.currentIndex() != levels.index(level):
+            self.filter_box.setCurrentIndex(levels.index(level))
+        self.text.setPlainText("\n".join(t for t, lv in self._records if lv >= self._shown_level))
+        self.text.moveCursor(QTextCursor.End)
+
+    def copy_all(self) -> str:
+        """Copy the shown lines to the clipboard and return them."""
+        text = self.text.toPlainText()
+        QGuiApplication.clipboard().setText(text)
+        return text
 
     def lines(self) -> list[str]:
         """The shown lines (for tests)."""
