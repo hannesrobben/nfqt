@@ -19,6 +19,16 @@ done. A block is added only when at least two GUIs need it (rule 1 of `CLAUDE.md
   - Size: S
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
+- [ ] Q8: A readable `LogDock` (found during the colleague's review of the system GUI, 2026-12-17; NFS T252) [phase: 1]
+  - Priority: medium
+  - Size: S
+  - Depends on: –
+  - Observed: in the system GUI the log shows 2 lines, 6 with the window maximised (offscreen at 1920 × 1080:
+    86 px). `LogDock` (`docks.py:59`) sets no minimum height and `AppWindow` no start size, so the central widget
+    takes all the height. All three GUIs use this dock.
+  - Done when: `LogDock` has a minimum height of a few lines (font metrics, not px) and `AppWindow` gives it about
+    8 lines on the first start (`resizeDocks`), the saved state wins afterwards; a level filter (Info / Warning /
+    Error) and "Copy all" in the dock; offscreen tests for the start height and the filter.
 
 ## Done
 - [x] Q7: Readable `ImageView` (found during the GUI design pass of 2026-12-09) — 2026-12-09 — plain axis values instead of the automatic SI prefix ("rad (x0.001)"), colour bar limited to 36 px without stop markers, "No image" placeholder and `clear_image()`; axes stay visible while empty so linked views keep their geometry; `plots.plain_axes` for the GUIs' own PlotWidgets — commits: `6727b9c`, `8c7f816`.

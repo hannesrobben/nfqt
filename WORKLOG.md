@@ -83,3 +83,11 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** nfqt 41 passed; with a temporary merge of Q5 + Q6 + Q7: nfqt 45 passed, OffAxisHolo GUI 63 passed (first version failed `test_views_show_all_stages_linked_with_stats_and_profile` by -0.0019 because toggling the axes moved linked views; fixed in `8c7f816`); MIRA GUI 13 passed; NFS GUI 31 passed. Screenshot before/after checked.
 - **Commits:** `6727b9c` feat(image): plain axes, slim colour bar and a placeholder in ImageView [Q7]; `8c7f816` fix(image): keep the axes of an empty ImageView visible [Q7]
 - **Follow-ups:** `tests/test_widgets.py` conflicts textually with Q5 when merged (both append tests at the end): keep both sides. The GUIs use `plain_axes` on their own PlotWidgets after this merge (MIRA MI-106, OffAxisHolo L29, NFS T230).
+
+### 2026-12-17 09:57 CET — [Q8] Todo: readable LogDock
+- **Status:** done
+- **Changes:**
+  - `TODO.md`: new Q8 (minimum / start height of the `LogDock`, level filter, copy), found during the colleague's review of the system GUI (NFS T252).
+- **Tests:** none (todo bookkeeping only)
+- **Commits:** see `git log` of branch `docs/q8-log-dock-todo`
+- **Follow-ups:** –
