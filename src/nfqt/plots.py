@@ -36,7 +36,7 @@ class DecadeAxis(pg.AxisItem):
     ``pg.PlotWidget(axisItems={"bottom": DecadeAxis("bottom"), "left": DecadeAxis("left")})``.
     """
 
-    def logTickStrings(self, values, scale, spacing):  # noqa: N802 - pyqtgraph API
+    def logTickStrings(self, values, scale, spacing):  # name of the pyqtgraph API
         texts = super().logTickStrings(values, scale, spacing)
         digits = [round(10.0 ** (float(v) % 1.0), 6) for v in values]
         return [s if d in (1.0, 2.0, 5.0, 10.0) else "" for s, d in zip(texts, digits, strict=True)]
