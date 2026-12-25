@@ -1,4 +1,5 @@
-"""Small plot helpers: movable limit lines that cannot cross (e.g. PSD band limits).
+"""Small plot helpers: movable limit lines that cannot cross (e.g. PSD band limits), plain axes and
+a logarithmic axis that labels only 1, 2 and 5 of every decade.
 
 Adapted from ConfocalStudio ``spectrum_window.py`` (colleague, used with permission).
 """
@@ -10,7 +11,7 @@ from collections.abc import Sequence
 import pyqtgraph as pg
 from PySide6.QtCore import QObject, Signal
 
-__all__ = ["BoundedLines", "plain_axes"]
+__all__ = ["BoundedLines", "DecadeAxis", "plain_axes"]
 
 
 def plain_axes(plot) -> None:
@@ -25,6 +26,20 @@ def plain_axes(plot) -> None:
     item = plot.getPlotItem() if hasattr(plot, "getPlotItem") else plot
     for name in ("left", "bottom", "right", "top"):
         item.getAxis(name).enableAutoSIPrefix(False)
+
+
+class DecadeAxis(pg.AxisItem):
+    """Logarithmic axis that labels only 1, 2 and 5 of every decade (Q9).
+
+    pyqtgraph labels every minor tick of a log axis, so 0.05 to 0.1 run into each other. Two GUIs need
+    the readable axis: the PSD plots of OffAxisHolo (L29) and MIRA (MI-105). Use it with
+    ``pg.PlotWidget(axisItems={"bottom": DecadeAxis("bottom"), "left": DecadeAxis("left")})``.
+    """
+
+    def logTickStrings(self, values, scale, spacing):  # noqa: N802 - pyqtgraph API
+        texts = super().logTickStrings(values, scale, spacing)
+        digits = [round(10.0 ** (float(v) % 1.0), 6) for v in values]
+        return [s if d in (1.0, 2.0, 5.0, 10.0) else "" for s, d in zip(texts, digits, strict=True)]
 
 
 class BoundedLines(QObject):
