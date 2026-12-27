@@ -61,8 +61,8 @@ class Tokens:
     font_base_pt, font_small_pt, font_title_pt, font_value_large_pt : float
         Type scale.
     top_bar_px, stage_bar_px, bottom_strip_px, bottom_strip_film_px, left_column_px,
-    tool_column_px, right_panel_px, sheet_px : int
-        Layout sizes measured from the mockups.
+    tool_column_px, right_panel_px, sheet_px, indicator_px : int
+        Layout sizes measured from the mockups (``indicator_px``: side of a check box).
     """
 
     ink: str
@@ -101,6 +101,7 @@ class Tokens:
     tool_column_px: int
     right_panel_px: int
     sheet_px: int
+    indicator_px: int
 
     def colors(self) -> dict[str, str]:
         """``{token name: colour}`` of every colour token."""
@@ -121,6 +122,7 @@ LIGHT = Tokens(
     font_base_pt=10, font_small_pt=9, font_title_pt=12, font_value_large_pt=20,
     top_bar_px=51, stage_bar_px=68, bottom_strip_px=160, bottom_strip_film_px=260,
     left_column_px=320, tool_column_px=80, right_panel_px=320, sheet_px=466,
+    indicator_px=20,
 )
 
 #: Stops of the teal colour scale, low → high: dark petrol → mint → cream. Taken from the colour
@@ -158,6 +160,7 @@ CONTRAST_PAIRS: tuple[ContrastPair, ...] = (
     *(ContrastPair("accent", bg, _LARGE_OR_GRAPHIC, "large value, focus border, check box")
       for bg in _PANELS),
     ContrastPair("overlay_light", "image", _TEXT, "caption on the image panel"),
+    ContrastPair("overlay_light", "image_bg", _TEXT, "text in the image area"),
     *(ContrastPair("tick", bg, _LARGE_OR_GRAPHIC, "control boundary, ruler tick, scroll handle")
       for bg in _PANELS),
     ContrastPair("series_1", "chrome_alt", _LARGE_OR_GRAPHIC, "first curve"),

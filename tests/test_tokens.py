@@ -31,6 +31,7 @@ RATIOS = {
     ("accent_text", "surface"): 6.43, ("accent_text", "field"): 6.73,
     ("accent", "chrome"): 4.90, ("accent", "chrome_alt"): 4.19, ("accent", "surface"): 5.28,
     ("accent", "field"): 5.53, ("overlay_light", "image"): 14.90,
+    ("overlay_light", "image_bg"): 17.67,
     ("tick", "chrome"): 4.78, ("tick", "chrome_alt"): 4.08, ("tick", "surface"): 5.14,
     ("tick", "field"): 5.38, ("series_1", "chrome_alt"): 11.86, ("series_2", "chrome_alt"): 3.73,
     ("series_warn", "chrome_alt"): 4.58, ("overlay_accent", "image"): 4.79,
@@ -66,6 +67,7 @@ def test_type_scale_and_layout_sizes():
     assert LIGHT.bottom_strip_px == 160 and LIGHT.bottom_strip_film_px == 260
     assert LIGHT.left_column_px == 320 and LIGHT.tool_column_px == 80
     assert LIGHT.right_panel_px == 320 and LIGHT.sheet_px == 466
+    assert LIGHT.indicator_px == 20
 
 
 def test_parse_hex_and_color():
