@@ -126,6 +126,8 @@ def install_translators(app: QCoreApplication, language: str,
             continue
         translator.setParent(None)
         if not english:
+            for other in loaded:
+                other.setParent(None)
             raise FileNotFoundError(f"no catalog {prefix}_{locale.name()}.qm or "
                                     f"{prefix}_{language.split('_')[0]}.qm in {directory}")
     qtbase = None

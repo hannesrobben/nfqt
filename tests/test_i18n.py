@@ -116,9 +116,11 @@ def test_english_is_the_source_language(qapp, i18n):
 
 
 def test_a_missing_catalog_is_an_error_and_installs_nothing(qapp, i18n, tmp_path):
+    children = len(qapp.findChildren(QTranslator))
     with pytest.raises(FileNotFoundError, match="missing_de"):
         install_translators(qapp, "de", [NFQT_CATALOG, ("missing", tmp_path)])
     assert QCoreApplication.translate("LogDock", "Copy all") == "Copy all"
+    assert len(qapp.findChildren(QTranslator)) == children  # nothing left behind
 
 
 def _lrelease():
