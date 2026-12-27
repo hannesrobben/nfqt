@@ -80,6 +80,14 @@
     </message>
 </context>
 <context>
+    <name>DiffTable</name>
+    <message>
+        <location filename="../tables.py" line="191"/>
+        <source>differs from {column}</source>
+        <translation>weicht ab von {column}</translation>
+    </message>
+</context>
+<context>
     <name>FieldEditor</name>
     <message>
         <location filename="../forms.py" line="105"/>

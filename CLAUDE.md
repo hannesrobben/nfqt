@@ -21,11 +21,18 @@ Modules (`import nfqt` loads no Qt; import the submodule you use):
 | `live` | `FramePump` (latest frame only, stale rule max(2 s, exposure + 1 s); `latest()` or `get(timeout)` subscriptions) |
 | `events` | `QtEventBridge` (core events from worker threads → signal in the GUI thread) |
 | `image` | `ImageView` (pyqtgraph, µm axes, LUT / histogram, read-out, linking, overlays, line profile, full screen), `LineProfile`, pure `line_profile`, `symmetric_levels`, `complex_to_rgb` |
-| `forms` | `ParamForm` / `FieldEditor` (forms from `field(metadata={"ui": …})`, keys = cores' `UI_KEYS`), `field_ui` |
-| `plots` | `BoundedLines` (movable limits that never cross) |
+| `forms` | `ParamForm` / `FieldEditor` (forms from `field(metadata={"ui": …})`, keys = cores' `UI_KEYS`; `translation_context=` translates labels and help), `field_ui` |
+| `plots` | `BoundedLines` (movable limits that never cross), `plain_axes`, `DecadeAxis`, `LocaleAxis` (locale decimal separator) |
 | `docks` | `LogDock` (logging → dock, thread-safe), `make_dock`, `add_full_screen_action` |
 | `session` | `Session` (atomic JSON, version, `.corrupt` renaming, never device actions), `atomic_write_json`, window-state helpers (Qt-free) |
 | `export` | `export_bundle` (new folder, `.npy` without pickle, `meta.json` with required `method` / `limitations`, figures) (Qt-free) |
+| `tokens` | `Tokens` / `LIGHT` (colours measured from the OffAxisHolo mockups, type scale, sizes), `contrast_ratio`, `CONTRAST_PAIRS`, `TEAL_STOPS` (Qt-free) |
+| `numbers` | `format_number` / `parse_number` (locale-neutral defaults; German callers pass `decimal=","`) (Qt-free) |
+| `theme` | `apply_theme` (bundled IBM Plex Sans, SIL OFL 1.1, fallback Segoe UI), `stylesheet`, `palette`, `configure_pyqtgraph`, `teal_colormap`, `set_kind` (widget kinds primary / secondary / link / …) |
+| `i18n` | `install_translators` (`translations/nfqt_de.qm` + `qtbase_<lang>`), `set_language`, `fmt`, `RecordingTranslator` (misses, pseudo mode) |
+| `tables` | `DiffTable` (difference from a reference column: tint **and** bold, tooltip / accessible description; `compared_rows`, `formatter`, `to_rows`, `export_csv`), `default_equal` |
+| `table_io` | `write_csv` (locale-neutral defaults, atomic, `overwrite=False` refuses an existing file), `format_value`, `read_csv` (Qt-free) |
+| `history` | `History[T]` (undo / redo of states with descriptions, `merge_key`, `limit`) (Qt-free) |
 
 ## Commands
 
@@ -43,7 +50,10 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[test]"   # or:
    share the style.
 2. Dependencies: PySide6, pyqtgraph, NumPy only. `nfqt` never imports `offaxisholo`, `mira`, `dhmconnect` or
    `nanofactorysystem` (`tests/test_import_hygiene.py`); cores are used by duck typing.
-3. `import nfqt`, `nfqt.session` and `nfqt.export` load no Qt.
+3. `import nfqt`, `nfqt.session`, `nfqt.export`, `nfqt.tokens`, `nfqt.numbers`, `nfqt.table_io` and `nfqt.history` load no
+   Qt. Visible texts go through `tr()` / `QCoreApplication.translate`; after adding texts run `pyside6-lupdate` on
+   `src/nfqt/*.py` into `src/nfqt/translations/nfqt_de.ts`, translate, `pyside6-lrelease`. lupdate turns `#:` comments
+   into translator comments, so modules with translatable texts use plain `#` comments.
 4. No computation in the GUI thread beyond drawing; long work goes through `Job` / `LatestOnly`.
 5. Code adapted from the colleague's software (permission GUI-E10) carries "Adapted from <project>/<module>
    (colleague, used with permission)" in its docstring and the commit body; never a 1:1 copy.
