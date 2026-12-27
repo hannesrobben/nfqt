@@ -207,3 +207,10 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** 6 passed; whole suite 277 passed.
 - **Commits:** `9eedd8f` feat(plots): small plots, value marks, cursor pair and curve set [Q18], `a4a6535` docs(claude): describe the controls, sheets, palette and view blocks [Q12].
 - **Follow-ups:** –
+
+### 2026-12-27 22:19 CET — Correction of the timestamps of the Q12–Q18 entries
+- **Status:** done
+- **Changes:** `WORKLOG.md`: this note. The five entries stamped 22:30–22:34 CET on 2026-12-27 (Q12, Q13, Q14, Q15, Q18) were written between 22:10 and 22:15 CET; their times were estimated instead of read from the system clock. The entries themselves stay unchanged (append-only log).
+- **Tests:** none.
+- **Commits:** the following docs(todo) commit.
+- **Follow-ups:** every timestamp is read from the system before writing.
