@@ -1,5 +1,6 @@
-"""Small plot helpers: movable limit lines that cannot cross (e.g. PSD band limits), plain axes and
-a logarithmic axis that labels only 1, 2 and 5 of every decade.
+"""Small plot helpers: movable limit lines that cannot cross (e.g. PSD band limits), plain axes, a
+logarithmic axis that labels only 1, 2 and 5 of every decade, and an axis with the decimal
+separator of the default locale.
 
 Adapted from ConfocalStudio ``spectrum_window.py`` (colleague, used with permission).
 """
@@ -9,9 +10,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 import pyqtgraph as pg
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QLocale, QObject, Signal
 
-__all__ = ["BoundedLines", "DecadeAxis", "plain_axes"]
+__all__ = ["BoundedLines", "DecadeAxis", "LocaleAxis", "plain_axes"]
 
 
 def plain_axes(plot) -> None:
@@ -40,6 +41,34 @@ class DecadeAxis(pg.AxisItem):
         texts = super().logTickStrings(values, scale, spacing)
         digits = [round(10.0 ** (float(v) % 1.0), 6) for v in values]
         return [s if d in (1.0, 2.0, 5.0, 10.0) else "" for s, d in zip(texts, digits, strict=True)]
+
+
+class LocaleAxis(pg.AxisItem):
+    """Axis whose tick labels use the decimal separator and minus sign of the default ``QLocale``
+    (Q11): "18,4" after ``nfqt.i18n.set_language("de")``.
+
+    Values are shown plainly, without pyqtgraph's automatic SI prefix (as :func:`plain_axes`), and
+    without thousands separators. The labels come from the parent class and are only localised,
+    so ``class LogAxis(LocaleAxis, DecadeAxis)`` gives a readable, localised log axis. The locale
+    is read at every redraw.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.enableAutoSIPrefix(False)
+
+    def tickStrings(self, values, scale, spacing):  # name of the pyqtgraph API
+        texts = super().tickStrings(values, scale, spacing)
+        locale = QLocale()
+        decimal, minus = locale.decimalPoint(), locale.negativeSign()
+        return [_localise(text, decimal, minus) for text in texts]
+
+
+def _localise(text: str, decimal: str, minus: str) -> str:
+    """Swap "." and a leading "-" of a pyqtgraph tick label for the locale's characters."""
+    if text.startswith("-"):
+        text = minus + text[1:]
+    return text.replace(".", decimal)
 
 
 class BoundedLines(QObject):
