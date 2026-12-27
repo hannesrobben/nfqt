@@ -18,7 +18,7 @@ from nfqt.docks import LogDock, make_dock  # noqa: E402
 from nfqt.forms import ParamForm, field_ui  # noqa: E402
 from nfqt.image import (ImageView, OverlayItem, complex_to_rgb, line_profile,  # noqa: E402
                         symmetric_levels)
-from nfqt.plots import BoundedLines  # noqa: E402
+from nfqt.plots import BoundedLines, DecadeAxis  # noqa: E402
 
 
 def ui(**kw):
@@ -394,3 +394,11 @@ def test_image_view_reads_plainly_and_shows_a_placeholder(qtbot):
     qtbot.addWidget(plot)
     plain_axes(plot)
     assert all(plot.getPlotItem().getAxis(n).autoSIPrefix is False for n in ("left", "bottom"))
+
+
+def test_decade_axis_labels_only_1_2_and_5(qtbot):
+    """The minor ticks of a log axis stay unlabelled, so labels do not overlap (Q9)."""
+    axis = DecadeAxis("bottom")
+    values = np.log10([0.05, 0.06, 0.07, 0.08, 0.09, 0.1, 0.2, 0.5, 1, 5])
+    texts = axis.logTickStrings(values, 1.0, None)
+    assert texts == ["0.05", "", "", "", "", "0.1", "0.2", "0.5", "1", "5"]

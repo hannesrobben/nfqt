@@ -20,6 +20,15 @@ done. A block is added only when at least two GUIs need it (rule 1 of `CLAUDE.md
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
 
+## In Progress
+
+- [~] Q9: Logarithmic axis that labels only 1, 2 and 5 of every decade (found during MIRA MI-105; OffAxisHolo L29 needs it too) (awaiting maintainer acceptance) [phase: 1]
+  - Priority: low
+  - Size: S
+  - Depends on: –
+  - Done when: `nfqt.plots.DecadeAxis` leaves every log tick label empty except 1, 2 and 5 of a decade; tested.
+  - Status: implemented on branch `feat/q9-decade-axis` (commits `a6b1543`, `2fff03b`), used by MIRA MI-105 on its branch `feat/ready-2026-12`; not merged.
+
 ## Done
 - [x] Q8: A readable `LogDock` (found during the colleague's review of the system GUI, 2026-12-17; NFS T252) — 2026-12-17 — the text pane keeps at least 5 lines (font metrics), `AppWindow.size_log_dock` raises the dock to 8 lines on a first start and only ever enlarges (a stored layout keeps its size); level filter (all / warnings and errors / errors) and "Copy all" without losing records — commits: `42ccb3b`.
 - [x] Q7: Readable `ImageView` (found during the GUI design pass of 2026-12-09) — 2026-12-09 — plain axis values instead of the automatic SI prefix ("rad (x0.001)"), colour bar limited to 36 px without stop markers, "No image" placeholder and `clear_image()`; axes stay visible while empty so linked views keep their geometry; `plots.plain_axes` for the GUIs' own PlotWidgets — commits: `6727b9c`, `8c7f816`.

@@ -103,3 +103,15 @@ Append-only work log (newest entry at the bottom).
 - **Finding:** on a fresh 1920 × 1080 screen at 100 % the old dock already showed 13 lines; the colleague's 2–6 lines come from the NFS central workspaces' minimum height (565 px) on a small or scaled screen (1280 × 720 logical: window minimum 739 px). The NFS side is T252.
 - **Commits:** `42ccb3b` feat(docks): readable LogDock with level filter and start height [Q8]; bookkeeping in the following `docs(todo)` commit.
 - **Follow-ups:** –
+
+### 2026-12-25 22:54 CET — [Q9] Logarithmic axis that labels only 1, 2 and 5
+- **Status:** done (on `feat/q9-decade-axis` from `origin/main` 2dd4970, awaiting maintainer acceptance)
+- **Changes:**
+  - `src/nfqt/plots.py`: `DecadeAxis` (log tick labels only for 1, 2, 5 of a decade)
+  - `tests/test_widgets.py`: labels of 0.05 ... 5
+  - `TODO.md`: Q9 added under "In Progress" (awaiting acceptance); `WORKLOG.md`: this entry
+- **Tests:** the new test failed with the import before; nfqt `pytest tests` 49 passed (`.venv`, offscreen)
+- **Commits:** `a6b1543` feat(plots): a log axis that labels only 1, 2 and 5 of every decade [Q9], `2fff03b` style(plots): drop the unused noqa
+  of DecadeAxis [Q9]
+- **Follow-ups:** MIRA MI-105 uses it; OffAxisHolo L29 can use it for its PSD plot. The local `main` of this checkout was at
+  `42257d1` (Q4), behind `origin/main`; the branch starts at `origin/main`.
