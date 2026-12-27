@@ -172,3 +172,38 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** history tests passed; whole suite 177 after integration.
 - **Commits:** `e2e8012`.
 - **Follow-ups:** –
+
+### 2026-12-27 22:30 CET — [Q12] Controls of the redesign
+- **Status:** done (branch `feat/q12-q13-controls-sheets`, merged into `feat/ui-redesign` as `b1bb35b`)
+- **Changes:** `src/nfqt/controls.py` (new), `tests/test_controls.py` (new).
+- **Tests:** 32 passed; whole suite after integration 277 passed.
+- **Commits:** `ed3492e` feat(controls): add ruler slider, range ruler and the redesign controls [Q12].
+- **Follow-ups:** an earlier run was aborted by a usage limit after this commit; the resumed run kept it.
+
+### 2026-12-27 22:31 CET — [Q13] Side sheet, stage tile bar, command palette
+- **Status:** done (same branch, merge `b1bb35b`)
+- **Changes:** `src/nfqt/sheets.py`, `src/nfqt/palette.py` (new); `tests/test_sheets.py`, `tests/test_palette.py` (new).
+- **Tests:** sheets 12, palette 15 passed.
+- **Commits:** `d5f89c0` feat(sheets): add the side sheet and the stage tile bar [Q13], `ace20da` feat(palette): add the command palette over a provider protocol [Q13].
+- **Follow-ups:** hosts update inline palette values with `set_value_text`.
+
+### 2026-12-27 22:32 CET — [Q14] ImageView extensions
+- **Status:** done (branch `feat/q14-q15-q18-image-plots`, merged as `8604da7`)
+- **Changes:** `src/nfqt/image.py`, `tests/test_image_ext.py` (new); integration fix `fef8346` (read-out label outside an f-string for lupdate).
+- **Tests:** image_ext 26 passed, test_widgets unchanged and green; whole suite 277 passed.
+- **Commits:** `1bfba89` feat(image): slim colour bar, scale bar, tags, profiles, tools [Q14], `4fbb603` fix(image): keep views out of reference cycles that crash the GC [Q14], `fef8346` fix(image): let lupdate find the read-out word "value" [Q14].
+- **Follow-ups:** new rule 7 in `CLAUDE.md` (no reference back to the owning widget); pyqtgraph's histogram keeps internal garbage cycles (harmless).
+
+### 2026-12-27 22:33 CET — [Q15] Split view and filmstrip
+- **Status:** done (merge `8604da7`)
+- **Changes:** `src/nfqt/compare.py`, `src/nfqt/filmstrip.py` (new), `tests/test_compare.py` (new).
+- **Tests:** 9 passed.
+- **Commits:** `8409bad` feat(compare): split view with "<>" handle and aligned filmstrip [Q15].
+- **Follow-ups:** –
+
+### 2026-12-27 22:34 CET — [Q18] Plot helpers
+- **Status:** done (merge `8604da7`)
+- **Changes:** `src/nfqt/plots.py`, `tests/test_plots_ext.py` (new); integration: `CLAUDE.md` rows, catalog 49 texts (`a4a6535`).
+- **Tests:** 6 passed; whole suite 277 passed.
+- **Commits:** `9eedd8f` feat(plots): small plots, value marks, cursor pair and curve set [Q18], `a4a6535` docs(claude): describe the controls, sheets, palette and view blocks [Q12].
+- **Follow-ups:** –

@@ -24,77 +24,14 @@ style. Q10–Q18 implement it; design and mockup numbers: OffAxisHolo `docs/gui/
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
 
-- [ ] Q12: Ruler slider and the other controls of the redesign (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: high
-  - Size: L
-  - Depends on: Q10
-  - Done when:
-    - `src/nfqt/controls.py` provides:
-      - `RulerSlider`: tick ruler, red T handle, optional −/+ buttons, large value; Shift = fine step for drag,
-        keys and wheel; `value_changed(float)` live while dragging, `value_committed(old, new)` once on release,
-        Enter or a key step; `set_value(v, *, emit=False)`, `set_range`, `set_marks` (mockups 8, 9).
-      - `RangeRuler` (two handles that cannot cross; `range_changed`, `range_committed`; mockup 10),
-        `SegmentedControl` (arrow keys, `changed(key)`; mockups 4–7), `PinButton` (painted icon, no image
-        files), `NumberField` (prefix, unit, decimals, limits, fine step, `committed(old, new)`; mockup 8),
-        `Badge`, `ChoiceCards` (title, subtitle, optional image or curves; mockups 4, 5, 7, 10), `SignedBar`
-        (bar left or right of zero; mockup 6), `DualRuler` (two linked scales; mockup 7) and `LinkButton`.
-    - Colours come from `nfqt.tokens`; shown numbers follow the default `QLocale`; every control works with the
-      keyboard and has a click target of at least 24 px.
-    - `tests/test_controls.py` green (signals, Shift fine step, handles never cross, keyboard).
-
-- [ ] Q13: Side sheet, stage tile bar and command palette (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: high
-  - Size: M
-  - Depends on: Q10; Q12 (same stream; `Badge`, `PinButton`)
-  - Done when:
-    - `src/nfqt/sheets.py`: `SideSheet` (header with title and close, body, footer Reset / Cancel / Apply,
-      optional footer link, preview badge "Preview, not applied yet", Esc = cancel, Ctrl+Enter = apply,
-      pop-out as a floating window; signals `apply_requested`, `cancel_requested`, `reset_requested`,
-      `link_requested`, `closed`; mockups 4–7, 10, 11) and `TileBar` (tiles with title, summary and pop-out
-      icon; `set_tiles`, `set_summary`, `set_active`; `tile_clicked(key)`, `popout_clicked(key)`; mockup 8).
-    - `src/nfqt/palette.py`: `CommandPalette` over a `PaletteProvider` protocol (`search(text)`,
-      `set_pinned(key, pinned)`): matches highlighted, inline editor per entry, pin toggle, "Open dialog"
-      button; Enter opens the dialog of the current entry (`open_requested(key)`), Esc closes (mockup 3).
-    - `tests/test_sheets.py` and `tests/test_palette.py` green.
-
-- [ ] Q14: ImageView extensions for the redesign, every default unchanged (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: high
-  - Size: L
-  - Depends on: Q10, Q11
-  - Done when:
-    - `src/nfqt/image.py` gains, each off by default or equal to today's behaviour: `show_axes`;
-      `colorbar="histogram"|"slim"|"none"` (the choice survives `_show_empty`); `scale_bar`; `cmap` as a
-      `pg.ColorMap`; overlay kinds `circle`, `ellipse` and `text`, `style="dashed"`, and `OverlayItem.label`
-      drawn as a tag (mockups 8, 10); several line profiles with a live signal while dragging;
-      `set_tool("pan"|"line"|"rect"|"split")`; `link(other, *, levels=, profile=)` and `unlink(other)`; the
-      read-out formatted through `nfqt.i18n.fmt`.
-    - `tests/test_image_ext.py` green; `tests/test_widgets.py` unchanged and green.
-
-- [ ] Q15: Split view and filmstrip (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: medium
-  - Size: M
-  - Depends on: Q14 (same stream)
-  - Done when:
-    - `src/nfqt/compare.py`: `SplitImageView` (two images in one view, before / after labels, round "<>"
-      handle, `split_moved(float)`; mockups 6, 9).
-    - `src/nfqt/filmstrip.py`: `Filmstrip` (thumbnails with captions, aligned with the positions of a ruler,
-      selected frame marked, `clicked(key)`; mockup 9).
-    - `tests/test_compare.py` (split view and filmstrip) green.
-
-- [ ] Q18: Plot helpers: small plots, value marks, cursor pair, curve set (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: medium
-  - Size: S
-  - Depends on: Q10, Q11 (`LocaleAxis`, `fmt`)
-  - Done when:
-    - `src/nfqt/plots.py` gains `mini_plot(parent=None, *, tokens=LIGHT, axes=False)`, `MarkerLine` (vertical
-      line with a value tag such as "18,4"; mockups 5, 8), `CursorPair` (two cursors built on `BoundedLines`
-      with a distance label between them; mockup 7) and `CurveSet` (`set_curves({name: (x, y, color)})`;
-      focus curves of mockups 8, 10).
-    - `tests/test_plots_ext.py` green.
-
 ## In Progress
 
 ## Done
+- [x] Q12: Controls of the redesign — 2026-12-27 — `controls`: `RulerSlider` (tick ruler, red T handle, ±, large value, Shift fine step), `RangeRuler`, `SegmentedControl`, `PinButton`, `NumberField`, `Badge`, `LinkButton`, `IconButton`, `ChoiceCards`, `SignedBar`, `DualRuler`; minimum target 24 px; numbers in the QLocale — commits: `ed3492e`.
+- [x] Q13: Side sheet, stage tile bar and command palette — 2026-12-27 — `sheets.SideSheet` (attach / detach, popout, badge, Esc / Ctrl+Enter, host dismisses after Apply), `TileBar`; `palette.CommandPalette` over a `PaletteProvider` (offscreen render matches mockup 3) — commits: `d5f89c0`, `ace20da`.
+- [x] Q14: ImageView extensions — 2026-12-27 — slim colour bar, scale bar, axes / read-out options, ColorMap input, circle / ellipse / text overlays with tags, named live profiles, tools, weak linking; fixed reference cycles that corrupted the heap on garbage collection; read-out label extractable by lupdate — commits: `1bfba89`, `4fbb603`, `fef8346`.
+- [x] Q15: Split view and filmstrip — 2026-12-27 — `compare.SplitImageView` (divider with "<>" handle, caption tags), `filmstrip.Filmstrip` (aligned to an axis, red frame, click) — commits: `8409bad` (cycle fix in `4fbb603`).
+- [x] Q18: Plot helpers — 2026-12-27 — `mini_plot`, `MarkerLine`, `CursorPair` (two red cursors with a dimension label as in mockup 1), `CurveSet` — commits: `9eedd8f`.
 - [x] Q10: Theme tokens, stylesheet, bundled IBM Plex Sans and number formatting (OffAxisHolo redesign) — 2026-12-27 — `tokens` and `numbers` (Qt-free; contrast pairs checked: ink/chrome 13.87, ink_muted/chrome 6.59, accent/chrome 4.90), `theme.apply_theme` with IBM Plex Sans 3.006 (SIL OFL 1.1, SHA-256 in the commit body) and fallback, QSS widget kinds, red check boxes painted by a proxy style, `teal_colormap`; input borders use `tick` (4.78:1) because the mockup's #84918A reaches only 2.75:1 (WCAG 1.4.11, open point for the maintainer); version 0.2.0 — commits: `af1eefa`, `3ada215`, integration `7bb8df5`.
 - [x] Q11: Translation helpers, German nfqt catalog and locale-aware axis — 2026-12-27 — `i18n` (`install_translators`, `set_language`, `fmt`, `RecordingTranslator`), catalog `translations/nfqt_de.ts/.qm` (26 texts, all finished), `ParamForm(translation_context=)`, extractable LogDock filter labels, `LocaleAxis` — commits: `548eb88`, `4edd297`, integration `7bb8df5`.
 - [x] Q16: Difference table and Qt-free CSV writer — 2026-12-27 — `DiffTable` (tint and bold, tooltip and accessible description, `compared_rows`, `formatter`, CSV export), `table_io.write_csv` / `read_csv` (locale-neutral defaults, atomic, refuses an existing file unless `overwrite=True`) — commits: `4a32bfd`, `4eab80a`.
