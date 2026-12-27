@@ -214,3 +214,10 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** none.
 - **Commits:** the following docs(todo) commit.
 - **Follow-ups:** every timestamp is read from the system before writing.
+
+### 2026-12-27 22:20 CET — Correction of the timestamps of the Q10–Q17 entries
+- **Status:** done
+- **Changes:** `WORKLOG.md`: the four entries stamped 16:52–16:55 CET on 2026-12-27 (Q10, Q11, Q16, Q17) were written at about 16:51 CET (estimated times, not read from the clock). Entries unchanged.
+- **Tests:** none.
+- **Commits:** the following docs(todo) commit.
+- **Follow-ups:** –
