@@ -20,9 +20,9 @@ Modules (`import nfqt` loads no Qt; import the submodule you use):
 | `jobs` | `Job` (one long operation, `progress(fraction, message)` + cancel token like the cores, traceback logged), `LatestOnly` (newest request wins), `Cancelled` |
 | `live` | `FramePump` (latest frame only, stale rule max(2 s, exposure + 1 s); `latest()` or `get(timeout)` subscriptions) |
 | `events` | `QtEventBridge` (core events from worker threads → signal in the GUI thread) |
-| `image` | `ImageView` (pyqtgraph, µm axes, LUT / histogram, read-out, linking, overlays, line profile, full screen), `LineProfile`, pure `line_profile`, `symmetric_levels`, `complex_to_rgb` |
+| `image` | `ImageView` (pyqtgraph, µm axes, LUT / histogram or slim colour bar (`colorbar="histogram"\|"slim"\|"none"`, `SlimColorBar`), `show_axes`, `readout`, `background`, scale bar (`ScaleBar`, 1-2-5), `pg.ColorMap` colour maps, read-out in the QLocale, weak linking incl. `link(levels=, profile=)` / `unlink`, overlays (`circle`, `ellipse`, `text`, dashed / filled, tags `TAG_STYLES`), named line profiles with live throttled `profile_moved`, marks and band edges, tools `set_tool`, full screen), `LineProfile`, pure `line_profile`, `symmetric_levels`, `complex_to_rgb` |
 | `forms` | `ParamForm` / `FieldEditor` (forms from `field(metadata={"ui": …})`, keys = cores' `UI_KEYS`; `translation_context=` translates labels and help), `field_ui` |
-| `plots` | `BoundedLines` (movable limits that never cross), `plain_axes`, `DecadeAxis`, `LocaleAxis` (locale decimal separator) |
+| `plots` | `BoundedLines` (movable limits that never cross), `plain_axes`, `DecadeAxis`, `LocaleAxis` (locale decimal separator), `mini_plot`, `MarkerLine` (value tag "18,4"), `CursorPair` (two red cursors with a dimension label), `CurveSet` (curves by name) |
 | `docks` | `LogDock` (logging → dock, thread-safe), `make_dock`, `add_full_screen_action` |
 | `session` | `Session` (atomic JSON, version, `.corrupt` renaming, never device actions), `atomic_write_json`, window-state helpers (Qt-free) |
 | `export` | `export_bundle` (new folder, `.npy` without pickle, `meta.json` with required `method` / `limitations`, figures) (Qt-free) |
@@ -33,6 +33,11 @@ Modules (`import nfqt` loads no Qt; import the submodule you use):
 | `tables` | `DiffTable` (difference from a reference column: tint **and** bold, tooltip / accessible description; `compared_rows`, `formatter`, `to_rows`, `export_csv`), `default_equal` |
 | `table_io` | `write_csv` (locale-neutral defaults, atomic, `overwrite=False` refuses an existing file), `format_value`, `read_csv` (Qt-free) |
 | `history` | `History[T]` (undo / redo of states with descriptions, `merge_key`, `limit`) (Qt-free) |
+| `controls` | `RulerSlider` (tick ruler, red T handle, −/+ buttons, large value; `value_changed` live, `value_committed(old, new)`; Shift = fine step), `RangeRuler`, `SegmentedControl`, `PinButton`, `NumberField` (prefix / unit, invalid input refused), `Badge`, `LinkButton`, `IconButton`, `ChoiceCards` / `CardOption`, `SignedBar`, `DualRuler`, `qcolor`, `paint_glyph` |
+| `sheets` | `SideSheet` (title, scrolling body, Reset / Cancel / Apply, preview badge, `attach` / `detach` over a host, `popout` / `popin`; Esc = cancel, Ctrl+Enter = apply; the host calls `dismiss()` after applying), `TileBar` / `StageTile` (stage tiles with summary and pop-out button) |
+| `palette` | `CommandPalette` over a `PaletteProvider` (`search`, `set_pinned`): highlighted matches, inline editor of the current row, pin, "Open dialog", `set_value_text`; `PaletteEntry`, `highlight_html` |
+| `compare` | `SplitImageView` (before / after in one view: draggable divider, "<>" handle, caption tags, shared LUT and levels), `ScreenTag`, `SplitHandle` |
+| `filmstrip` | `Filmstrip` (thumbnails aligned to positions on an axis, selected one framed red, `clicked(key)`, keyboard), `FilmItem` |
 
 ## Commands
 
@@ -58,6 +63,9 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[test]"   # or:
 5. Code adapted from the colleague's software (permission GUI-E10) carries "Adapted from <project>/<module>
    (colleague, used with permission)" in its docstring and the commit body; never a 1:1 copy.
 6. Units in names (`_um`, `_s`), axis 0 = y, axis 1 = x, images drawn as stored (no display convention, GUI-E11).
+7. A widget or graphics item never holds a Python reference back to the widget that owns it (stored bound method,
+   `functools.partial`, back pointer); use signals or weak references. A cycle through a live, Python-owned Qt widget
+   corrupted the heap when the garbage collector freed it (found during Q14).
 
 ## Maintainer Instructions (Hannes)
 
