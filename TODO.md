@@ -24,79 +24,6 @@ style. Q10–Q18 implement it; design and mockup numbers: OffAxisHolo `docs/gui/
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
 
-- [ ] Q10: Theme tokens, stylesheet, bundled IBM Plex Sans and number formatting (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: high
-  - Size: M
-  - Depends on: –
-  - Done when:
-    - `src/nfqt/tokens.py` (no Qt): frozen `Tokens` with `LIGHT` holding at least the values measured from the
-      mockups: ink `#16211D`, ink_muted `#46554E`, chrome `#E8ECE9`, chrome_alt `#D5DCD8`, surface `#F1F4F2`,
-      field `#F7F9F7`, line `#A9B4AE`, image `#0D262D`, image_bg `#081418`, accent `#C8142C`, accent_text
-      `#B01026`, accent_soft `#F2D3D7`, series_2 `#23787A`; `TEAL_STOPS` (dark petrol → mint → cream);
-      `relative_luminance(hex)` and `contrast_ratio(fg, bg)`.
-    - `src/nfqt/numbers.py` (no Qt): `format_number(value, decimals, *, decimal=".")` and
-      `parse_number(text, *, decimal=".")` with locale-neutral defaults; German callers pass `decimal=","`
-      (`format_number(18.4, 1, decimal=",") == "18,4"`, round trip through `parse_number`).
-    - `src/nfqt/theme.py`: `apply_theme(app, tokens=LIGHT, *, font_family="IBM Plex Sans") -> str` returns the
-      family actually in use and falls back to Segoe UI (or the system sans) when the bundled fonts cannot be
-      loaded; `stylesheet(tokens)`, `configure_pyqtgraph(tokens)`, `teal_colormap() -> pg.ColorMap`.
-    - `src/nfqt/fonts/IBMPlexSans-{Regular,Medium,SemiBold}.ttf` and `OFL.txt` from `github.com/IBM/plex`
-      (SIL OFL 1.1), shipped as package data; the commit body lists the SHA-256 of each file.
-    - Version 0.2.0 in `nfqt.__version__` and `pyproject.toml` (OffAxisHolo checks it).
-    - Tests green: `tests/test_tokens.py` (`contrast_ratio` gives ink/chrome 13.9, ink_muted/chrome 6.6 and
-      accent/chrome 4.9 within ±0.05; every text/background pair used by `stylesheet` reaches 4.5:1, so red
-      text on chrome_alt uses `accent_text` because `accent` reaches only 4.2:1 there; `line` is used only for
-      dividers), `tests/test_numbers.py`, `tests/test_theme.py` (offscreen: Plex loaded; fallback with the font
-      files hidden; every colour in the stylesheet is a token value), and `tests/test_import_hygiene.py`
-      asserts that `nfqt.tokens` and `nfqt.numbers` load no Qt.
-
-- [ ] Q11: Translation helpers, German nfqt catalog and locale-aware axis (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: high
-  - Size: M
-  - Depends on: Q10 (same stream, merged first)
-  - Done when:
-    - `src/nfqt/i18n.py`: `install_translators(app, language, catalogs) -> list[QTranslator]` installs the given
-      catalogs and `qtbase_<language>` from `QLibraryInfo.path(QLibraryInfo.LibraryPath.TranslationsPath)`;
-      `set_language(language)` sets `QLocale.setDefault`; `fmt(value, decimals, unit="")` formats through
-      `QLocale`; `RecordingTranslator(base=None, *, pseudo=False)` collects untranslated `(context, source)`
-      pairs in `.misses` (pseudo mode marks every translated text).
-    - Catalog `src/nfqt/translations/nfqt_de.ts` and `.qm`, shipped as package data (directory `translations/`,
-      not `i18n/`, so it does not clash with `i18n.py`); every message translated, placeholders equal.
-    - `forms.py`: `ParamForm(..., translation_context="fields")` translates labels and help texts through
-      `QCoreApplication.translate(translation_context, …)`.
-    - `docks.py:84` no longer passes the level-filter labels to `self.tr` as a variable (lupdate cannot extract
-      that); the labels become extractable literals.
-    - `plots.LocaleAxis`: tick strings use the decimal separator of the default locale.
-    - `tests/test_i18n.py` green: German gives "18,4" and English "18.4"; with the real `nfqt_de.qm` a
-      `RecordingTranslator` records no misses over `AppWindow` and `LogDock`; a `ParamForm` label is translated
-      in its context; a fixture resets the default locale and removes installed translators after each test.
-
-- [ ] Q16: Difference table and Qt-free CSV writer (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: medium
-  - Size: S
-  - Depends on: – (runs parallel to Q10; the tint colour is an argument, default `#F2D3D7` = `accent_soft`)
-  - Done when:
-    - `src/nfqt/tables.py`: `DiffTable(QTableWidget)` with `set_data(row_labels, column_labels, cells, *,
-      reference_column=0, highlight=True)`; a cell that differs from the reference column gets the tint **and**
-      bold text, a second cue besides colour (variants table, mockup 2); `to_rows()`, `export_csv(path, **kw)`.
-    - `src/nfqt/table_io.py` (no Qt): `write_csv(path, header, rows, *, delimiter=",", decimal=".")` with
-      locale-neutral defaults (German callers pass `";"` and `","`); written atomically (temporary file, then
-      replace, so a save dialog may overwrite a file the user chose).
-    - `tests/test_tables.py` and `tests/test_table_io.py` green; `tests/test_import_hygiene.py` asserts that
-      `nfqt.table_io` loads no Qt.
-
-- [ ] Q17: Undo history with change descriptions (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
-  - Priority: high
-  - Size: S
-  - Depends on: –
-  - Done when:
-    - `src/nfqt/history.py` (no Qt): generic `History[T](limit=200)` with `push(description, before, after, *,
-      merge_key=None)` (a push with the same `merge_key` as the previous entry merges into it, so a drag gives
-      one entry), `undo() -> T | None`, `redo() -> T | None`, `can_undo`, `can_redo`, `undo_text`, `redo_text`
-      (the description shown next to the undo button, mockup 9) and `clear()`; a new push clears the redo
-      stack; above `limit` the oldest entries are dropped.
-    - `tests/test_history.py` green; `tests/test_import_hygiene.py` asserts that `nfqt.history` loads no Qt.
-
 - [ ] Q12: Ruler slider and the other controls of the redesign (for OffAxisHolo L36–L47, GUI redesign of 2026-12-27) [phase: 1]
   - Priority: high
   - Size: L
@@ -168,6 +95,10 @@ style. Q10–Q18 implement it; design and mockup numbers: OffAxisHolo `docs/gui/
 ## In Progress
 
 ## Done
+- [x] Q10: Theme tokens, stylesheet, bundled IBM Plex Sans and number formatting (OffAxisHolo redesign) — 2026-12-27 — `tokens` and `numbers` (Qt-free; contrast pairs checked: ink/chrome 13.87, ink_muted/chrome 6.59, accent/chrome 4.90), `theme.apply_theme` with IBM Plex Sans 3.006 (SIL OFL 1.1, SHA-256 in the commit body) and fallback, QSS widget kinds, red check boxes painted by a proxy style, `teal_colormap`; input borders use `tick` (4.78:1) because the mockup's #84918A reaches only 2.75:1 (WCAG 1.4.11, open point for the maintainer); version 0.2.0 — commits: `af1eefa`, `3ada215`, integration `7bb8df5`.
+- [x] Q11: Translation helpers, German nfqt catalog and locale-aware axis — 2026-12-27 — `i18n` (`install_translators`, `set_language`, `fmt`, `RecordingTranslator`), catalog `translations/nfqt_de.ts/.qm` (26 texts, all finished), `ParamForm(translation_context=)`, extractable LogDock filter labels, `LocaleAxis` — commits: `548eb88`, `4edd297`, integration `7bb8df5`.
+- [x] Q16: Difference table and Qt-free CSV writer — 2026-12-27 — `DiffTable` (tint and bold, tooltip and accessible description, `compared_rows`, `formatter`, CSV export), `table_io.write_csv` / `read_csv` (locale-neutral defaults, atomic, refuses an existing file unless `overwrite=True`) — commits: `4a32bfd`, `4eab80a`.
+- [x] Q17: Undo history with change descriptions — 2026-12-27 — `history.History[T]` (Qt-free; descriptions, `merge_key`, limit, redo) — commits: `e2e8012`.
 - [x] Q9: Logarithmic axis that labels only 1, 2 and 5 of every decade (found during MIRA MI-105; OffAxisHolo L29 needs it too) — 2026-12-27 — `nfqt.plots.DecadeAxis` leaves every log tick label empty except 1, 2 and 5 of a decade; used by MIRA MI-105; merged into main (`0d1f251`) — commits: `a6b1543`, `2fff03b`.
 - [x] Q8: A readable `LogDock` (found during the colleague's review of the system GUI, 2026-12-17; NFS T252) — 2026-12-17 — the text pane keeps at least 5 lines (font metrics), `AppWindow.size_log_dock` raises the dock to 8 lines on a first start and only ever enlarges (a stored layout keeps its size); level filter (all / warnings and errors / errors) and "Copy all" without losing records — commits: `42ccb3b`.
 - [x] Q7: Readable `ImageView` (found during the GUI design pass of 2026-12-09) — 2026-12-09 — plain axis values instead of the automatic SI prefix ("rad (x0.001)"), colour bar limited to 36 px without stop markers, "No image" placeholder and `clear_image()`; axes stay visible while empty so linked views keep their geometry; `plots.plain_axes` for the GUIs' own PlotWidgets — commits: `6727b9c`, `8c7f816`.
