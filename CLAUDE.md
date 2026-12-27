@@ -38,6 +38,9 @@ python -m venv .venv && .venv/Scripts/python -m pip install -e ".[test]"   # or:
 
 1. **No domain logic.** Nothing about holograms, stages, registration or print runs; such code lives in the GUI
    package of its repository. A block goes in only when at least two GUIs need it.
+   Exception to the two-GUI rule (maintainer, 2026-12-27, OffAxisHolo GUI G12): the theme and the domain-free
+   widgets of the OffAxisHolo redesign go into nfqt before a second GUI uses them, so MIRA and the system GUI can
+   share the style.
 2. Dependencies: PySide6, pyqtgraph, NumPy only. `nfqt` never imports `offaxisholo`, `mira`, `dhmconnect` or
    `nanofactorysystem` (`tests/test_import_hygiene.py`); cores are used by duck typing.
 3. `import nfqt`, `nfqt.session` and `nfqt.export` load no Qt.
