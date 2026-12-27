@@ -12,6 +12,12 @@ Widgets: ``float`` → ``QDoubleSpinBox`` (unit as suffix), ``int`` → ``QSpinB
 ``Optional[...]`` → the widget plus a "set" check box. Fields of other types (tuples, nested
 configs, arrays) are shown read-only with their ``repr`` and keep their value.
 
+Translation (Q11): with ``translation_context`` the labels, help texts and section titles go
+through ``QCoreApplication.translate(translation_context, text)``; a GUI lists them for
+``pyside6-lupdate`` with ``QT_TRANSLATE_NOOP(translation_context, text)`` (generated from
+``field_ui``). Without it the texts are shown as written. The form's own texts ("General", the
+"set" box of optional fields) are in the nfqt catalog.
+
 Adapted from Deggsign ``design_fields.FieldSpec`` and Albameasure ``ParameterSections`` (colleague,
 used with permission): the metadata lives on the core's own fields, not in a separate catalogue.
 """
@@ -27,17 +33,18 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QDoubleSpinBox, QFormLayout, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QSpinBox, QVBoxLayout, QWidget)
 
 __all__ = ["UI_KEYS", "field_ui", "FieldEditor", "ParamForm"]
 
-#: Keys of ``metadata["ui"]`` understood here (same as the cores).
+# Keys of ``metadata["ui"]`` understood here (same as the cores).
 UI_KEYS = ("label", "unit", "min", "max", "step", "decimals", "help", "section", "advanced",
            "choices")
 
-_DEFAULT_SECTION = "General"
+# Section of fields without ``section`` metadata (translated in the nfqt catalog).
+_DEFAULT_SECTION = QT_TRANSLATE_NOOP("ParamForm", "General")
 
 
 def field_ui(cls_or_instance: Any) -> dict[str, dict]:
@@ -72,13 +79,21 @@ def _unwrap_optional(tp: Any) -> tuple[Any, bool]:
     return tp, False
 
 
+def _translate(context: str | None, text: str) -> str:
+    """``text`` translated in ``context`` (unchanged without a context)."""
+    return QCoreApplication.translate(context, text) if context else text
+
+
 class FieldEditor(QWidget):
-    """Editor of one field; ``value()`` returns a Python value, ``changed`` fires on edits."""
+    """Editor of one field; ``value()`` returns a Python value, ``changed`` fires on edits.
+
+    ``translation_context``: translate the help text (tool tip) in this context.
+    """
 
     changed = Signal()
 
     def __init__(self, name: str, tp: Any, ui: Mapping[str, Any], value: Any,
-                 parent: QWidget | None = None):
+                 parent: QWidget | None = None, *, translation_context: str | None = None):
         super().__init__(parent)
         self.name = name
         self.ui = dict(ui)
@@ -87,14 +102,15 @@ class FieldEditor(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         self.set_box: QCheckBox | None = None
         if self.optional:
-            self.set_box = QCheckBox("set", self)
+            self.set_box = QCheckBox(self.tr("set"), self)
             self.set_box.toggled.connect(self._on_set_toggled)
             layout.addWidget(self.set_box)
         self.widget, self.kind = self._make_widget(value)
         layout.addWidget(self.widget, 1)
         if self.ui.get("help"):
-            self.setToolTip(str(self.ui["help"]))
-            self.widget.setToolTip(str(self.ui["help"]))
+            help_text = _translate(translation_context, str(self.ui["help"]))
+            self.setToolTip(help_text)
+            self.widget.setToolTip(help_text)
         self.set_value(value)
 
     # -- construction -----------------------------------------------------------------------
@@ -213,6 +229,10 @@ class ParamForm(QWidget):
         Show fields with ``advanced=True`` (default False: they keep their value hidden).
     exclude : sequence of str
         Fields not shown (their value is kept).
+    translation_context : str, optional
+        Translate labels, help texts and section titles with
+        ``QCoreApplication.translate(translation_context, text)`` (e.g. ``"fields"``). Default:
+        shown as written.
 
     Signals
     -------
@@ -227,11 +247,13 @@ class ParamForm(QWidget):
 
     def __init__(self, config_type: type, value: Any = None, *,
                  sections: Mapping[str, Sequence[str]] | None = None, show_advanced: bool = False,
-                 exclude: Sequence[str] = (), parent: QWidget | None = None):
+                 exclude: Sequence[str] = (), parent: QWidget | None = None,
+                 translation_context: str | None = None):
         super().__init__(parent)
         if not dataclasses.is_dataclass(config_type):
             raise TypeError("ParamForm needs a dataclass type")
         self.config_type = config_type
+        self.translation_context = translation_context
         self._value = config_type() if value is None else value
         self.editors: dict[str, FieldEditor] = {}
         self.last_error: str | None = None
@@ -250,15 +272,17 @@ class ParamForm(QWidget):
         for section, members in grouped.items():
             if not members:
                 continue
-            box = QGroupBox(section, self)
+            title = (QCoreApplication.translate("ParamForm", section)
+                     if section == _DEFAULT_SECTION else _translate(translation_context, section))
+            box = QGroupBox(title, self)
             form = QFormLayout(box)
             for name in members:
                 meta = ui[name]
                 editor = FieldEditor(name, hints.get(name, Any), meta, getattr(self._value, name),
-                                     box)
+                                     box, translation_context=translation_context)
                 editor.changed.connect(self._on_edit)
                 label = str(meta.get("label") or name.replace("_", " "))
-                form.addRow(label, editor)
+                form.addRow(_translate(translation_context, label), editor)
                 self.editors[name] = editor
             outer.addWidget(box)
         outer.addStretch(1)
