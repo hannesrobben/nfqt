@@ -837,7 +837,8 @@ class ImageView(QWidget):
         text = f"x {fmt(x, 3, self.axis_unit)}   y {fmt(y, 3, self.axis_unit)}"
         value = self.value_at(x, y)
         if value is not None:
-            text += f"   {self.tr('value')} {_format_value(value)}"
+            label = self.tr("value")  # outside the f-string so lupdate finds it
+            text += f"   {label} {_format_value(value)}"
             if self.value_unit:
                 text += f" {self.value_unit}"
         return text
