@@ -115,3 +115,18 @@ Append-only work log (newest entry at the bottom).
   of DecadeAxis [Q9]
 - **Follow-ups:** MIRA MI-105 uses it; OffAxisHolo L29 can use it for its PSD plot. The local `main` of this checkout was at
   `42257d1` (Q4), behind `origin/main`; the branch starts at `origin/main`.
+
+### 2026-12-27 16:26 CET — [Q10–Q18] Todos for the OffAxisHolo GUI redesign, exception to rule 1
+- **Status:** done (todo entries only; the blocks themselves follow on `feat/ui-redesign`)
+- **Changes:**
+  - `CLAUDE.md`: exception to the two-GUI rule below repository rule 1 (maintainer, 2026-12-27, OffAxisHolo GUI G12):
+    the theme and the domain-free widgets of the redesign go into nfqt before a second GUI uses them.
+  - `TODO.md`: the same note under the format rules; Q10–Q18 under "Open" (theme, i18n, tables, history, controls,
+    sheets and palette, ImageView extensions, split view and filmstrip, plot helpers); Q9 moved to "Done" (merged
+    into `main` as `0d1f251`).
+  - `WORKLOG.md`: this entry.
+- **Tests:** none (documentation only).
+- **Commits:** `513d490` docs(claude): exception to rule 1 for the redesign blocks [Q10], `47627a6` docs(todo): add
+  Q10–Q18 for the OffAxisHolo redesign [Q10], `60e0e49` docs(todo): record Q9 as merged into main [Q9]; merged into
+  `feat/ui-redesign` as `4ceb51b`.
+- **Follow-ups:** Q10–Q18 on stream branches (plan of 2026-12-27, OffAxisHolo `docs/gui/DESIGN.md` v2).
