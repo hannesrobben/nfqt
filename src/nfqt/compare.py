@@ -82,13 +82,24 @@ class SplitHandle(pg.GraphicsObject):
     """Round white handle with a painted "<>" on the divider; dragging it moves the divider.
 
     The item's position is the centre of the circle (screen pixels in the view box).
+
+    Parameters
+    ----------
+    view_box : pyqtgraph.ViewBox
+        The view box of the image (maps the cursor to axis units).
+    divider : pyqtgraph.InfiniteLine
+        The line the handle moves. The handle keeps only these two items, not the split view:
+        a reference back to the widget would put it into a reference cycle, and the cycle
+        collector then frees a live widget in any order (heap corruption).
     """
 
     RADIUS_PX = 18
 
-    def __init__(self, split: "SplitImageView", *, tokens: Tokens = LIGHT, parent=None):
+    def __init__(self, view_box: pg.ViewBox, divider: pg.InfiniteLine, *, tokens: Tokens = LIGHT,
+                 parent=None):
         super().__init__(parent)
-        self._split = split
+        self._view_box = view_box
+        self._divider = divider
         self.tokens = tokens
         self.setCursor(Qt.SizeHorCursor)
         self.setZValue(1e8 + 1)
@@ -118,8 +129,7 @@ class SplitHandle(pg.GraphicsObject):
             ev.ignore()
             return
         ev.accept()
-        view_box = self._split.view.plot.vb
-        self._split.divider.setValue(view_box.mapSceneToView(ev.scenePos()).x())
+        self._divider.setValue(self._view_box.mapSceneToView(ev.scenePos()).x())
 
 
 class SplitImageView(QWidget):
@@ -188,7 +198,7 @@ class SplitImageView(QWidget):
         plot.addItem(self.divider, ignoreBounds=True)
         self.divider.sigPositionChanged.connect(self._on_divider_moved)
 
-        self.handle = SplitHandle(self, tokens=tokens)
+        self.handle = SplitHandle(view_box, self.divider, tokens=tokens)
         self.handle.setParentItem(view_box)
         self.left_tag = ScreenTag("", "light", tokens=tokens)
         self.right_tag = ScreenTag("", "accent", tokens=tokens)

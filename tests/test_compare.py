@@ -218,3 +218,49 @@ def test_filmstrip_keyboard_and_rgb_items(qtbot):
     with pytest.raises(ValueError):
         strip.set_items([FilmItem("x", np.zeros(5))])
     assert isinstance(teal_colormap(), pg.ColorMap)
+
+
+_KEPT = []  # widgets found in a cycle, never collected
+
+
+def _freed_without_the_cycle_collector(make) -> bool:
+    """True when the widget made by ``make`` is freed by reference counting alone (see
+    test_image_ext: a cycle through a live widget corrupts the heap when it is collected)."""
+    import gc
+    import weakref
+
+    gc.collect()
+    gc.disable()
+    try:
+        widget = make()
+        ref = weakref.ref(widget)
+        del widget
+        if ref() is None:
+            return True
+        _KEPT.append(ref())  # keep the cycle reachable: the test fails instead of crashing
+        return False
+    finally:
+        gc.enable()
+
+
+def test_split_view_and_filmstrip_are_not_held_in_reference_cycles(qtbot):
+    def make_split():
+        split = SplitImageView(colorbar="slim")
+        split.resize(300, 200)
+        split.show()
+        split.set_images(np.zeros((8, 8)), np.ones((8, 8)))
+        split.set_labels("Before", "Now")
+        qtbot.waitExposed(split)
+        return split
+
+    def make_strip():
+        strip = Filmstrip()
+        strip.resize(300, 100)
+        strip.show()
+        strip.set_items(_items())
+        strip.set_positions([10, 15, 20, 25, 30], (0.0, 40.0))
+        qtbot.waitExposed(strip)
+        return strip
+
+    assert _freed_without_the_cycle_collector(make_split)
+    assert _freed_without_the_cycle_collector(make_strip)

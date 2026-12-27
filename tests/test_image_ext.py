@@ -372,3 +372,63 @@ def test_readout_uses_the_locale(qtbot, language):
     language("en")
     assert "3.5" in view.readout_text(1.25, 0.5)
     assert "value" not in view.readout_text(100.0, 100.0)  # outside the image: no value
+
+
+_KEPT = []  # widgets found in a cycle, never collected
+
+
+def _freed_without_the_cycle_collector(make) -> bool:
+    """True when the widget made by ``make`` is freed by reference counting alone.
+
+    A Python reference cycle through a live, Python-owned widget lets the cycle collector free
+    the wrapper later, in any order; Qt then deletes children twice and corrupts the heap
+    (0xc0000374 on Windows). So no widget of the library may sit in such a cycle.
+    """
+    import gc
+    import weakref
+
+    gc.collect()
+    gc.disable()
+    try:
+        widget = make()
+        ref = weakref.ref(widget)
+        del widget
+        if ref() is None:
+            return True
+        _KEPT.append(ref())  # keep the cycle reachable: the test fails instead of crashing
+        return False
+    finally:
+        gc.enable()
+
+
+@pytest.mark.parametrize("colorbar", ["histogram", "slim", "none"])
+def test_image_view_is_not_held_in_a_reference_cycle(qtbot, colorbar):
+    def make():
+        view = ImageView(colorbar=colorbar, scale_bar=True)
+        view.resize(300, 200)
+        view.show()
+        view.set_image(np.zeros((8, 8)), unit="rad")
+        view.add_line_profile((1, 1), (6, 6), name="2")
+        view.set_tool("line")
+        qtbot.waitExposed(view)
+        return view
+
+    assert _freed_without_the_cycle_collector(make)
+
+
+def test_linked_views_do_not_keep_each_other_alive(qtbot):
+    keep = ImageView()
+    qtbot.addWidget(keep)
+    keep.set_image(np.zeros((8, 8)))
+    keep.add_line_profile((1, 1), (6, 6))
+
+    def make():
+        other = ImageView()
+        other.set_image(np.ones((8, 8)))
+        keep.link(other, levels=True, profile=True)
+        return other
+
+    assert _freed_without_the_cycle_collector(make)
+    keep.set_levels(0.0, 2.0)  # the freed partner is skipped
+    keep.add_line_profile((2, 2), (5, 5), name="2")
+    assert keep.levels() == pytest.approx((0.0, 2.0)) and set(keep.profiles()) == {"1", "2"}

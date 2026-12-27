@@ -31,13 +31,14 @@ from __future__ import annotations
 
 import math
 import time
+import weakref
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import partial
 from typing import Any
 
 import numpy as np
 import pyqtgraph as pg
+import shiboken6
 from PySide6.QtCore import QLocale, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QLinearGradient, QPainter, QPainterPath,
                            QPolygonF)
@@ -256,14 +257,20 @@ class LineProfile(pg.LineSegmentROI):
 
 class _SelectViewBox(pg.ViewBox):
     """ViewBox whose left drag draws a selection rectangle while ``selecting`` is on, or a line
-    while ``drawing_line`` is on (Q14)."""
+    while ``drawing_line`` is on (Q14).
+
+    A drawn line is reported by the signal ``line_drawn`` rather than a stored callback: a bound
+    method of the owning view kept here would put the view into a reference cycle, and the cycle
+    collector then frees a live widget in any order (heap corruption).
+    """
+
+    line_drawn = Signal(object)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.selecting = False
         self.drawing_line = False
         self.on_selected = None
-        self.on_line = None
         self.band = QGraphicsRectItem()
         self.band.setPen(pg.mkPen("y", width=1, style=Qt.DashLine))
         self.band.setBrush(pg.mkBrush(255, 255, 0, 40))
@@ -288,8 +295,8 @@ class _SelectViewBox(pg.ViewBox):
             self.line_preview.show()
             if ev.isFinish():
                 self.line_preview.hide()
-                if self.on_line is not None and (start.x(), start.y()) != (end.x(), end.y()):
-                    self.on_line(((start.x(), start.y()), (end.x(), end.y())))
+                if (start.x(), start.y()) != (end.x(), end.y()):
+                    self.line_drawn.emit(((start.x(), start.y()), (end.x(), end.y())))
             return
         x0, x1 = sorted((start.x(), end.x()))
         y0, y1 = sorted((start.y(), end.y()))
@@ -565,8 +572,9 @@ class ImageView(QWidget):
         self._overlays: list[Any] = []
         self._profiles: dict[str, LineProfile] = {}
         self._profile_parts: dict[str, dict[str, Any]] = {}
-        self._profile_links: list[ImageView] = []
-        self._level_links: list[ImageView] = []
+        # linked views, held weakly: two views holding each other would form a reference cycle
+        self._profile_links: list[weakref.ref[ImageView]] = []
+        self._level_links: list[weakref.ref[ImageView]] = []
         self._receiving = False  # set while a linked view moves a profile or the levels here
         self._last_levels: tuple[float, float] | None = None
         self._live_last: dict[str, float] = {}
@@ -591,7 +599,7 @@ class ImageView(QWidget):
 
         self.plot = self.graphics.addPlot(row=0, col=0, title=title, viewBox=_SelectViewBox())
         self.plot.vb.on_selected = self.rect_selected.emit
-        self.plot.vb.on_line = self._on_line_drawn
+        self.plot.vb.line_drawn.connect(self._on_line_drawn)
         self.plot.setAspectLocked(True)
         self.plot.setLabel("bottom", "x", units=None)
         self.plot.setLabel("left", "y", units=None)
@@ -800,7 +808,7 @@ class ImageView(QWidget):
         self._last_levels = levels
         self.levels_changed.emit(levels)
         if not self._receiving:
-            for other in self._level_links:
+            for other in _alive(self._level_links):
                 other._receive_levels(levels)
 
     def _receive_levels(self, levels: tuple[float, float]) -> None:
@@ -916,15 +924,15 @@ class ImageView(QWidget):
         self.plot.setYLink(other.plot)
         if levels:
             for a, b in ((self, other), (other, self)):
-                if b not in a._level_links:
-                    a._level_links.append(b)
+                if b not in _alive(a._level_links):
+                    a._level_links.append(weakref.ref(b))
             current = self.levels()
             if current is not None:
                 other._receive_levels(current)
         if profile:
             for a, b in ((self, other), (other, self)):
-                if b not in a._profile_links:
-                    a._profile_links.append(b)
+                if b not in _alive(a._profile_links):
+                    a._profile_links.append(weakref.ref(b))
             for name, roi in self._profiles.items():
                 other._receive_profile(name, roi)
 
@@ -935,10 +943,8 @@ class ImageView(QWidget):
                                  (pg.ViewBox.YAxis, a.plot.setYLink)):
                 if a.plot.vb.linkedView(axis) is b.plot.vb:
                     setter(None)
-            if b in a._level_links:
-                a._level_links.remove(b)
-            if b in a._profile_links:
-                a._profile_links.remove(b)
+            a._level_links = [ref for ref in a._level_links if ref() not in (None, b)]
+            a._profile_links = [ref for ref in a._profile_links if ref() not in (None, b)]
 
     def set_overlay(self, items: Sequence[OverlayItem]) -> None:
         """Replace the overlays (a label adds a tag item after the item's graphic)."""
@@ -1054,7 +1060,7 @@ class ImageView(QWidget):
             Draw the two band edges (dashed) when ``width > 0``.
         """
         roi = self._add_profile(name, start_xy, end_xy, width, color, show_band)
-        for other in self._profile_links:
+        for other in _alive(self._profile_links):
             other._receive_profile(name, roi)
         return roi
 
@@ -1078,8 +1084,10 @@ class ImageView(QWidget):
             item.hide()
         self._profiles[name] = roi
         self._profile_parts[name] = {"marks": marks, "band": band}
-        roi.sigRegionChanged.connect(partial(self._on_profile_changing, name))
-        roi.sigRegionChangeFinished.connect(partial(self._on_profile_finished, name))
+        # bound methods of this QObject, not partials: a partial held by the connection would
+        # keep the view alive after its last Python reference is gone
+        roi.sigRegionChanged.connect(self._on_roi_changing)
+        roi.sigRegionChangeFinished.connect(self._on_roi_finished)
         self._update_profile_graphics(name)
         if name == self.DEFAULT_PROFILE:
             self._emit_profile()
@@ -1095,7 +1103,7 @@ class ImageView(QWidget):
         if name not in self._profiles:
             raise KeyError(f"no profile {name!r}; profiles: {sorted(self._profiles)}")
         self._remove_profile(name)
-        for other in self._profile_links:
+        for other in _alive(self._profile_links):
             if name in other._profiles:
                 other._remove_profile(name)
 
@@ -1204,6 +1212,14 @@ class ImageView(QWidget):
         scale = length_axis / length_px if length_px > 0 else 1.0
         return distance_px * scale, values
 
+    def _on_roi_changing(self, roi: LineProfile) -> None:
+        if self._profiles.get(roi.name) is roi:
+            self._on_profile_changing(roi.name)
+
+    def _on_roi_finished(self, roi: LineProfile) -> None:
+        if self._profiles.get(roi.name) is roi:
+            self._on_profile_finished(roi.name)
+
     def _on_profile_changing(self, name: str, *_args) -> None:
         if name not in self._profiles:
             return
@@ -1242,7 +1258,7 @@ class ImageView(QWidget):
 
     def _send_endpoints(self, name: str, *, finish: bool) -> None:
         start, end = _roi_endpoints(self._profiles[name])
-        for other in self._profile_links:
+        for other in _alive(self._profile_links):
             if name in other._profiles:
                 other._receiving = True
                 try:
@@ -1309,6 +1325,16 @@ def _path_item(xs, ys, pen, fill) -> QGraphicsPathItem:
     item.setPen(pen)
     item.setBrush(pg.mkBrush(fill) if fill is not None else pg.mkBrush(None))
     return item
+
+
+def _alive(refs: Sequence[weakref.ref]) -> list[Any]:
+    """The linked views of ``refs`` that still exist (Python object and Qt object)."""
+    views = []
+    for ref in refs:
+        view = ref()
+        if view is not None and shiboken6.isValid(view):
+            views.append(view)
+    return views
 
 
 def _roi_endpoints(roi: LineProfile) -> tuple[tuple[float, float], tuple[float, float]]:
