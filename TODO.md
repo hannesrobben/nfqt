@@ -24,6 +24,21 @@ style. Q10–Q18 implement it; design and mockup numbers: OffAxisHolo `docs/gui/
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
 
+- [ ] Q19: API gaps found while building the OffAxisHolo shell (found during OffAxisHolo L40–L45) [phase: 6]
+  - Priority: low
+  - Size: S
+  - Depends on: Q12–Q15 (done)
+  - What: `offaxisholo.gui` works around each of these locally; once nfqt offers them, those workarounds can be removed.
+    - `NumberField._mark` clears the host's tool tip after every valid value.
+    - `IconButton` has no tool glyphs (pan, line, rect, split) and no undo glyph.
+    - `TileBar` cannot set a tile's objectName or tool tip separately from its summary.
+    - `restore_window_state` always uses the prefix "main_window".
+    - The theme has no `[kind="flat"]:checked` style.
+    - `CommandPalette` has no public per-row hook; it needs one, e.g. `PaletteProvider.decorate_row(row, entry)`.
+    - `ImageView.link` passes a moved line only one link deep; it should be transitive.
+    - `ChoiceCards` cannot show a compact marker such as "not validated" without adding a line.
+  - Done when: each point is fixed or rejected with a reason, with tests; OffAxisHolo removes its workarounds in a follow-up todo.
+
 ## In Progress
 
 ## Done
