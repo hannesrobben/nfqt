@@ -379,13 +379,22 @@ class _Divider(QWidget):
 
 
 class StageTile(QAbstractButton):
-    """One tile of a :class:`TileBar`: title, summary and a pop-out button."""
+    """One tile of a :class:`TileBar`: title, summary and a pop-out button.
+
+    The bar is its parent widget; the tile keeps no Python reference to it (rule 7).
+
+    Signals
+    -------
+    popout_clicked(object)
+        Key of this tile when its pop-out icon was clicked (the bar relays it).
+    """
+
+    popout_clicked = Signal(object)
 
     pad_px = 24
 
     def __init__(self, bar: TileBar, key: Any, title: str, summary: str):
         super().__init__(bar)
-        self.bar = bar
         self.key = key
         self.tokens = bar.tokens
         self._title = title
@@ -397,8 +406,16 @@ class StageTile(QAbstractButton):
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.popout_button = IconButton("popout", tokens=self.tokens, parent=self)
         self.popout_button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.popout_button.clicked.connect(lambda: bar.popout_clicked.emit(self.key))
+        self.popout_button.clicked.connect(self._on_popout_clicked)
         self._describe()
+
+    @property
+    def bar(self) -> TileBar:
+        """The :class:`TileBar` of this tile (its parent widget)."""
+        return self.parentWidget()
+
+    def _on_popout_clicked(self) -> None:
+        self.popout_clicked.emit(self.key)
 
     def title(self) -> str:
         return self._title
@@ -544,12 +561,16 @@ class TileBar(QWidget):
         self._tiles = {}
         for key, title, summary in tiles:
             tile = StageTile(self, key, title, summary)
-            tile.clicked.connect(lambda _=False, k=key: self.tile_clicked.emit(k))
+            tile.clicked.connect(self._on_tile_clicked)
+            tile.popout_clicked.connect(self.popout_clicked)
             self._tiles[key] = tile
             self._layout.addWidget(tile, 1)
         active, self._active = self._active, None
         if active in self._tiles:
             self.set_active(active)
+
+    def _on_tile_clicked(self) -> None:
+        self.tile_clicked.emit(self.sender().key)
 
     def keys(self) -> list:
         return list(self._tiles)

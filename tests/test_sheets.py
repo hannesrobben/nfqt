@@ -267,3 +267,59 @@ def test_tile_active_summary_and_keyboard(qtbot):
     assert bar.tile("measure").hasFocus()
     with pytest.raises(ValueError):
         bar.set_tiles([("a", "A", ""), ("a", "B", "")])
+
+
+# ---------------------------------------------------------------- reference cycles (rule 7)
+
+
+_KEPT = []  # widgets found in a cycle, never collected
+
+
+def _freed_without_the_cycle_collector(make) -> bool:
+    """True when the widget made by ``make`` is freed by reference counting alone (see
+    test_image_ext: a cycle through a live widget corrupts the heap when it is collected)."""
+    import gc
+    import weakref
+
+    gc.collect()
+    gc.disable()
+    try:
+        widget = make()
+        ref = weakref.ref(widget)
+        del widget
+        if ref() is None:
+            return True
+        _KEPT.append(ref())  # keep the cycle reachable: the test fails instead of crashing
+        return False
+    finally:
+        gc.enable()
+
+
+def test_tile_bar_is_not_held_in_a_reference_cycle(qtbot):
+    calls = []
+
+    def make():
+        bar = TileBar(TILES)
+        bar.resize(1200, LIGHT.stage_bar_px)
+        bar.show()
+        bar.tile_clicked.connect(calls.append)
+        bar.popout_clicked.connect(calls.append)
+        bar.tile("phase").click()
+        bar.tile("phase").popout_button.click()
+        bar.set_tiles(TILES[:3])  # replaced tiles go through deleteLater
+        bar.set_active("spectrum")
+        bar.grab()
+        return bar
+
+    assert _freed_without_the_cycle_collector(make)
+    assert calls == ["phase", "phase"]
+
+
+def test_side_sheet_is_not_held_in_a_reference_cycle(qtbot):
+    def make():
+        sheet = SideSheet("Filter spectrum")
+        sheet.body_layout().addWidget(QLineEdit())
+        sheet.show()
+        return sheet
+
+    assert _freed_without_the_cycle_collector(make)

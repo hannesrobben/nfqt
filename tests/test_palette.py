@@ -252,3 +252,55 @@ def test_closing_gives_the_focus_back(qtbot):
     assert palette.search_edit.hasFocus()
     qtbot.keyClick(palette.search_edit, Qt.Key.Key_Escape)
     assert field.hasFocus()
+
+
+# ---------------------------------------------------------------- reference cycles (rule 7)
+
+
+_KEPT = []  # objects found in a cycle, never collected
+
+
+def _freed_without_the_cycle_collector(make) -> bool:
+    """True when every object made by ``make`` (a list, the owning window first) is freed by
+    reference counting alone once the caller drops them (see test_image_ext: a cycle through
+    a live widget corrupts the heap when it is collected)."""
+    import gc
+    import weakref
+
+    gc.collect()
+    gc.disable()
+    try:
+        objects = make()
+        refs = [weakref.ref(o) for o in objects]
+        del objects
+        alive = [r() for r in refs if r() is not None]
+        _KEPT.extend(alive)  # keep the cycle reachable: the test fails instead of crashing
+        return not alive
+    finally:
+        gc.enable()
+
+
+def test_palette_and_rows_are_not_held_in_a_reference_cycle(qtbot):
+    opened = []
+
+    def make():
+        window = QWidget()
+        window.resize(1200, 800)
+        window.show()
+        provider = FakeProvider()
+        palette = CommandPalette(provider, window)
+        palette.open_requested.connect(opened.append)
+        palette.open_with("rand")
+        palette.row("padding").open_button.click()  # closes the palette
+        palette.open_with("rand")
+        row = palette.row("padding")
+        row.pin_button.click()
+        assert provider.pinned["padding"] is False
+        palette.search_edit.setText("Rand")  # searches again: new rows
+        row = palette.row("padding")
+        QTest.mouseClick(row, Qt.MouseButton.LeftButton, pos=QPoint(5, 5))
+        assert palette.current() == "padding"
+        return [window, palette, row]  # the palette stays open with its rows
+
+    assert _freed_without_the_cycle_collector(make)
+    assert opened == ["padding"]

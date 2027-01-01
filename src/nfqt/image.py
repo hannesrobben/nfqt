@@ -206,15 +206,19 @@ class OverlayItem:
     label : str
         Drawn as a small tag next to the item (circle and ellipse: on the outline at 45°, rect:
         top-left corner, point: to the right, polyline: last vertex, mask: centroid); empty =
-        no tag. Required for ``"text"``.
+        no tag. Required for ``"text"``. A tag is drawn for circle, ellipse and text whenever
+        ``label`` is set; for rect, point, polyline and mask only when ``tag_style`` is given
+        too (these kinds drew no tag before the tags existed, so earlier callers stay as
+        they were).
     style : str
         ``"solid"`` or ``"dashed"`` outline.
     width : float
         Pen width in screen pixels.
     fill : colour, optional
         Fill of rect, circle and ellipse (e.g. ``(255, 0, 0, 40)``); None = no fill.
-    tag_style : str
-        Look of the label tag, a key of :data:`TAG_STYLES`.
+    tag_style : str, optional
+        Look of the label tag, a key of :data:`TAG_STYLES`. None (default): circle, ellipse
+        and text use ``"light"``; rect, point, polyline and mask draw no tag.
     """
 
     kind: str
@@ -224,7 +228,7 @@ class OverlayItem:
     style: str = "solid"
     width: float = 1.5
     fill: Any = None
-    tag_style: str = "light"
+    tag_style: str | None = None
 
 
 def make_tag(text: str, style: str = "light", *, tokens: Tokens = LIGHT,
@@ -968,7 +972,7 @@ class ImageView(QWidget):
         if item.style not in _LINE_STYLES:
             raise ValueError(f"unknown overlay style {item.style!r}; use one of "
                              f"{sorted(_LINE_STYLES)}")
-        if item.label and item.tag_style not in TAG_STYLES:
+        if item.label and item.tag_style is not None and item.tag_style not in TAG_STYLES:
             raise ValueError(f"unknown tag style {item.tag_style!r}; use one of "
                              f"{sorted(TAG_STYLES)}")
         pen = pg.mkPen(item.color, width=item.width, style=_LINE_STYLES[item.style])
@@ -1020,14 +1024,18 @@ class ImageView(QWidget):
             x, y = _numbers(item, 2)
             if not item.label:
                 raise ValueError("a text overlay needs a label")
-            tag = make_tag(item.label, item.tag_style, tokens=self._tag_tokens, anchor=(0.5, 0.5))
+            tag = make_tag(item.label, item.tag_style or "light", tokens=self._tag_tokens,
+                           anchor=(0.5, 0.5))
             tag.setPos(x, y)
             return [tag]
         else:
             raise ValueError(f"unknown overlay kind {item.kind!r}")
         graphics = [graphic]
-        if item.label and tag_at is not None:
-            tag = make_tag(item.label, item.tag_style, tokens=self._tag_tokens, anchor=anchor)
+        tagged_by_default = item.kind in ("circle", "ellipse")
+        if (item.label and tag_at is not None
+                and (tagged_by_default or item.tag_style is not None)):
+            tag = make_tag(item.label, item.tag_style or "light", tokens=self._tag_tokens,
+                           anchor=anchor)
             tag.setPos(*tag_at)
             graphics.append(tag)
         return graphics

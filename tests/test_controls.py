@@ -196,6 +196,37 @@ def test_ruler_slider_drag_is_live_and_commits_once_on_release(qtbot):
     assert round(slider.value() * 10) == pytest.approx(slider.value() * 10)
 
 
+def test_ruler_slider_escape_during_a_drag_reopens_the_gesture(qtbot):
+    slider = _z_slider(qtbot)
+    track = slider.track
+    committed = Recorder(slider.value_committed)
+    _mouse(track, "press", track.x_for(20.0))
+    _mouse(track, "move", track.x_for(30.0))
+    qtbot.keyClick(slider, Qt.Key.Key_Escape)
+    assert slider.value() == 18.4
+    _mouse(track, "move", track.x_for(40.0))
+    _mouse(track, "release", track.x_for(40.0))
+    assert slider.value() == pytest.approx(40.0, abs=0.1)
+    assert committed.calls == [(18.4, slider.value())]
+
+
+def test_ruler_slider_wheel_then_drag_commits_once_with_the_final_value(qtbot):
+    slider = _z_slider(qtbot)
+    track = slider.track
+    committed = Recorder(slider.value_committed)
+    slider.setFocus()
+    if not slider.hasFocus():
+        pytest.skip("the offscreen platform gave no focus")
+    _wheel(slider, 1)
+    assert slider.value() == pytest.approx(18.5)
+    _mouse(track, "press", track.x_for(20.0))
+    qtbot.wait(600)  # longer than the wheel commit delay, button still held
+    _mouse(track, "move", track.x_for(30.0))
+    _mouse(track, "release", track.x_for(30.0))
+    assert slider.value() == pytest.approx(30.0, abs=0.1)
+    assert committed.calls == [(18.4, slider.value())]
+
+
 def test_ruler_slider_shift_drag_moves_in_fine_steps(qtbot):
     slider = _z_slider(qtbot)
     track = slider.track
@@ -302,6 +333,19 @@ def test_range_ruler_drag_never_crosses(qtbot):
     assert committed.calls == [((10.0, 36.0), (36.0, 36.0))]
     lo, hi = ruler.values()
     assert lo <= hi
+
+
+def test_range_ruler_escape_during_a_drag_reopens_the_gesture(qtbot):
+    ruler = _range(qtbot)
+    committed = Recorder(ruler.range_committed)
+    _mouse(ruler, "press", ruler.x_for(10))
+    _mouse(ruler, "move", ruler.x_for(20))
+    qtbot.keyClick(ruler, Qt.Key.Key_Escape)
+    assert ruler.values() == (10.0, 36.0)
+    _mouse(ruler, "move", ruler.x_for(25))
+    _mouse(ruler, "release", ruler.x_for(25))
+    assert ruler.values() == (pytest.approx(25.0, abs=0.2), 36.0)
+    assert committed.calls == [((10.0, 36.0), ruler.values())]
 
 
 def test_range_ruler_keyboard_moves_the_active_handle(qtbot):
@@ -469,6 +513,28 @@ def test_number_field_steps_with_keys(qtbot, english):
     assert field.value() == 512 and committed.calls[-1][1] != 513
 
 
+def test_number_field_steps_from_the_typed_text(qtbot, english):
+    field = _field(qtbot, decimals=1, minimum=0, maximum=100, step=1)
+    field.set_value(10)
+    committed = Recorder(field.committed)
+    field.selectAll()
+    qtbot.keyClicks(field, "50")
+    qtbot.keyClick(field, Qt.Key.Key_Up)
+    assert field.value() == 51.0 and field.text() == "51.0"
+    assert committed.calls == [(10.0, 51.0)]
+
+
+def test_number_field_refuses_a_step_from_invalid_text(qtbot, english):
+    field = _field(qtbot, decimals=1, minimum=0, maximum=100, step=1)
+    field.set_value(10)
+    committed = Recorder(field.committed)
+    field.selectAll()
+    qtbot.keyClicks(field, "abc")
+    qtbot.keyClick(field, Qt.Key.Key_Up)
+    assert field.text() == "abc" and not field.is_valid() and field.toolTip()
+    assert field.value() == 10.0 and committed.calls == []
+
+
 def test_number_field_reads_and_writes_the_default_locale(qtbot, german):
     field = _field(qtbot, decimals=2)
     assert field.text() == "262,00"
@@ -595,3 +661,63 @@ def test_everything_accepts_names(qtbot):
         widget.setObjectName(f"w{i}")
         widget.setAccessibleName(f"name {i}")
         assert widget.objectName() == f"w{i}" and widget.accessibleName() == f"name {i}"
+
+
+# ---------------------------------------------------------------- reference cycles (rule 7)
+
+
+_KEPT = []  # widgets found in a cycle, never collected
+
+
+def _freed_without_the_cycle_collector(make) -> bool:
+    """True when the widget made by ``make`` is freed by reference counting alone (see
+    test_image_ext: a cycle through a live widget corrupts the heap when it is collected)."""
+    import gc
+    import weakref
+
+    gc.collect()
+    gc.disable()
+    try:
+        widget = make()
+        ref = weakref.ref(widget)
+        del widget
+        if ref() is None:
+            return True
+        _KEPT.append(ref())  # keep the cycle reachable: the test fails instead of crashing
+        return False
+    finally:
+        gc.enable()
+
+
+def _used_ruler(show_buttons):
+    slider = RulerSlider(0, 10, step=1, show_buttons=show_buttons)
+    slider.resize(300, 80)
+    slider.show()
+    slider.set_marks([(5.0, "a", "accent")])
+    _mouse(slider.track, "press", slider.track.x_for(3.0))
+    _mouse(slider.track, "release", slider.track.x_for(3.0))
+    if show_buttons:
+        slider.plus_button.click()
+        slider.minus_button.click()
+    slider.grab()
+    return slider
+
+
+def _used_cards():
+    cards = ChoiceCards([CardOption("a", "A"), CardOption("b", "B", subtitle="b")])
+    cards.resize(300, 200)
+    cards.show()
+    card = cards.card("b")
+    _mouse(card, "press", 5, 5)
+    _mouse(card, "release", 5, 5)
+    cards.grab()
+    return cards
+
+
+@pytest.mark.parametrize("make", [
+    lambda: _used_ruler(False), lambda: _used_ruler(True), _used_cards,
+    lambda: RangeRuler(0, 10, step=1), lambda: SegmentedControl(OPTIONS),
+    lambda: NumberField(decimals=1, minimum=0, maximum=10, step=1),
+], ids=["ruler", "ruler_buttons", "cards", "range", "segmented", "number"])
+def test_controls_are_not_held_in_a_reference_cycle(qtbot, make):
+    assert _freed_without_the_cycle_collector(make)

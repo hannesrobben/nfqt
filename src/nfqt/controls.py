@@ -266,7 +266,8 @@ class IconButton(QAbstractButton):
 class RulerTrack(QWidget):
     """The painted ruler of a :class:`RulerSlider`: ticks, marks and the red T handle.
 
-    It has no focus of its own; mouse input goes to the slider, which owns the value.
+    It has no focus of its own; mouse input goes to the slider, which owns the value. The
+    slider is its parent widget; the track keeps no Python reference to it (rule 7).
     """
 
     #: Horizontal room at each end, so the handle bar fits at the limits.
@@ -280,11 +281,15 @@ class RulerTrack(QWidget):
 
     def __init__(self, slider: RulerSlider):
         super().__init__(slider)
-        self.slider = slider
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.SizeHorCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._update_height()
+
+    @property
+    def slider(self) -> RulerSlider:
+        """The :class:`RulerSlider` this track belongs to (its parent widget)."""
+        return self.parentWidget()
 
     def _update_height(self) -> None:
         texts = any(text for _, text, _ in self.slider.marks())
@@ -437,7 +442,9 @@ class RulerSlider(QWidget):
     -----
     The wheel acts only while the slider has the keyboard focus, so scrolling a panel does not
     move it by accident. Esc undoes a change that is not committed yet; otherwise Esc is left
-    to the parent (a side sheet cancels). :meth:`set_value` and :meth:`set_range` emit nothing
+    to the parent (a side sheet cancels). Moving on after Esc during a drag starts the change
+    again, committed on release; a wheel change not yet committed when a drag starts becomes
+    part of that drag. :meth:`set_value` and :meth:`set_range` emit nothing
     unless asked. The accessible description carries the value text.
     """
 
@@ -513,7 +520,7 @@ class RulerSlider(QWidget):
     def _make_button(self, glyph: str, sign: int) -> IconButton:
         button = IconButton(glyph, tokens=self.tokens, parent=self)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        button.clicked.connect(lambda: self._button_step(button, sign))
+        button.clicked.connect(self._on_plus_clicked if sign > 0 else self._on_minus_clicked)
         return button
 
     # public API -----------------------------------------------------------------------
@@ -598,6 +605,12 @@ class RulerSlider(QWidget):
     def _step_size(self, fine: bool) -> float:
         return self.fine_step if fine else self.step
 
+    def _on_minus_clicked(self) -> None:
+        self._button_step(self.minus_button, -1)
+
+    def _on_plus_clicked(self) -> None:
+        self._button_step(self.plus_button, +1)
+
     def _button_step(self, button: IconButton, sign: int) -> None:
         self._begin()
         self._set(self._value + sign * self._step_size(bool(button.last_modifiers & _SHIFT)))
@@ -607,6 +620,7 @@ class RulerSlider(QWidget):
     def _press(self, x: float, shift: bool) -> None:
         self.setFocus(Qt.FocusReason.MouseFocusReason)
         self._begin()
+        self._wheel_timer.stop()  # a pending wheel change joins the drag, committed on release
         self._dragging = True
         if shift:
             self._anchor = (x, self._value)
@@ -617,6 +631,7 @@ class RulerSlider(QWidget):
     def _move(self, x: float, shift: bool) -> None:
         if not self._dragging:
             return
+        self._begin()  # reopens the gesture after Esc during the drag
         if shift:
             if self._anchor is None:
                 self._anchor = (x, self._value)
@@ -647,6 +662,7 @@ class RulerSlider(QWidget):
         if key == Qt.Key.Key_Escape and self._commit_from is not None:
             old, self._commit_from = self._commit_from, None
             self._wheel_timer.stop()
+            self._anchor = None  # a Shift drag goes on from the restored value
             self._set(old)
             event.accept()
             return
@@ -867,6 +883,7 @@ class RangeRuler(QWidget):
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt API
         if not self._dragging:
             return
+        self._begin()  # reopens the gesture after Esc during the drag
         x = event.position().x()
         if event.modifiers() & _SHIFT:
             if self._anchor is None:
@@ -896,6 +913,7 @@ class RangeRuler(QWidget):
             return
         if key == Qt.Key.Key_Escape and self._commit_from is not None:
             old, self._commit_from = self._commit_from, None
+            self._anchor = None  # a Shift drag goes on from the restored values
             self._values = list(old)
             self._after_change(emit=True)
             event.accept()
@@ -1234,7 +1252,9 @@ class NumberField(QLineEdit):
     decimals : int
         Decimals shown at least, as for :class:`RulerSlider`.
     step, fine_step : float
-        Up / Down keys; with Shift ``fine_step`` (default ``step / 10``).
+        Up / Down keys; with Shift ``fine_step`` (default ``step / 10``). A step starts from the
+        typed number when the text was edited (one commit from the last committed value);
+        invalid text refuses the step and stays.
     value : float, optional
         Start value; default 0 clamped into the range.
 
@@ -1356,8 +1376,18 @@ class NumberField(QLineEdit):
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
         key = event.key()
         if key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            base = self._value
+            if not self._valid or self.text() != self.value_text():
+                # Step from the typed number, as a spin box does; invalid text stays and
+                # refuses the step.
+                result = self._parse()
+                if isinstance(result, str):
+                    self._mark(result)
+                    event.accept()
+                    return
+                base = result
             step = self.fine_step if event.modifiers() & _SHIFT else self.step
-            self.set_value(self._value + (step if key == Qt.Key.Key_Up else -step), emit=True)
+            self.set_value(base + (step if key == Qt.Key.Key_Up else -step), emit=True)
             event.accept()
             return
         if key == Qt.Key.Key_Escape and (not self._valid
@@ -1444,7 +1474,8 @@ def _check_curves(curves: Sequence[Curve] | None, tokens: Tokens) -> list | None
 
 
 class _Card(QWidget):
-    """One painted card; selection and focus live in :class:`ChoiceCards`."""
+    """One painted card; selection and focus live in :class:`ChoiceCards`, its parent widget
+    (no Python reference back to it, rule 7)."""
 
     #: Height of the thumbnail box (mockup 4: 126 px at 2408 px width, i.e. 76 px).
     thumb_px = 76
@@ -1452,7 +1483,6 @@ class _Card(QWidget):
 
     def __init__(self, owner: ChoiceCards, option: CardOption):
         super().__init__(owner)
-        self.owner = owner
         self.option = option
         self.qimage = _to_qimage(option.image)
         self.curves = _check_curves(option.curves, owner.tokens)
@@ -1461,6 +1491,11 @@ class _Card(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._fit()
+
+    @property
+    def owner(self) -> ChoiceCards:
+        """The :class:`ChoiceCards` of this card (its parent widget)."""
+        return self.parentWidget()
 
     def _lines(self) -> list[str]:
         return self.option.subtitle.split("\n") if self.option.subtitle else []
