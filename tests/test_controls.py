@@ -196,6 +196,37 @@ def test_ruler_slider_drag_is_live_and_commits_once_on_release(qtbot):
     assert round(slider.value() * 10) == pytest.approx(slider.value() * 10)
 
 
+def test_ruler_slider_escape_during_a_drag_reopens_the_gesture(qtbot):
+    slider = _z_slider(qtbot)
+    track = slider.track
+    committed = Recorder(slider.value_committed)
+    _mouse(track, "press", track.x_for(20.0))
+    _mouse(track, "move", track.x_for(30.0))
+    qtbot.keyClick(slider, Qt.Key.Key_Escape)
+    assert slider.value() == 18.4
+    _mouse(track, "move", track.x_for(40.0))
+    _mouse(track, "release", track.x_for(40.0))
+    assert slider.value() == pytest.approx(40.0, abs=0.1)
+    assert committed.calls == [(18.4, slider.value())]
+
+
+def test_ruler_slider_wheel_then_drag_commits_once_with_the_final_value(qtbot):
+    slider = _z_slider(qtbot)
+    track = slider.track
+    committed = Recorder(slider.value_committed)
+    slider.setFocus()
+    if not slider.hasFocus():
+        pytest.skip("the offscreen platform gave no focus")
+    _wheel(slider, 1)
+    assert slider.value() == pytest.approx(18.5)
+    _mouse(track, "press", track.x_for(20.0))
+    qtbot.wait(600)  # longer than the wheel commit delay, button still held
+    _mouse(track, "move", track.x_for(30.0))
+    _mouse(track, "release", track.x_for(30.0))
+    assert slider.value() == pytest.approx(30.0, abs=0.1)
+    assert committed.calls == [(18.4, slider.value())]
+
+
 def test_ruler_slider_shift_drag_moves_in_fine_steps(qtbot):
     slider = _z_slider(qtbot)
     track = slider.track
@@ -302,6 +333,19 @@ def test_range_ruler_drag_never_crosses(qtbot):
     assert committed.calls == [((10.0, 36.0), (36.0, 36.0))]
     lo, hi = ruler.values()
     assert lo <= hi
+
+
+def test_range_ruler_escape_during_a_drag_reopens_the_gesture(qtbot):
+    ruler = _range(qtbot)
+    committed = Recorder(ruler.range_committed)
+    _mouse(ruler, "press", ruler.x_for(10))
+    _mouse(ruler, "move", ruler.x_for(20))
+    qtbot.keyClick(ruler, Qt.Key.Key_Escape)
+    assert ruler.values() == (10.0, 36.0)
+    _mouse(ruler, "move", ruler.x_for(25))
+    _mouse(ruler, "release", ruler.x_for(25))
+    assert ruler.values() == (pytest.approx(25.0, abs=0.2), 36.0)
+    assert committed.calls == [((10.0, 36.0), ruler.values())]
 
 
 def test_range_ruler_keyboard_moves_the_active_handle(qtbot):

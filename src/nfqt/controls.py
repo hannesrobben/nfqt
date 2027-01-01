@@ -437,7 +437,9 @@ class RulerSlider(QWidget):
     -----
     The wheel acts only while the slider has the keyboard focus, so scrolling a panel does not
     move it by accident. Esc undoes a change that is not committed yet; otherwise Esc is left
-    to the parent (a side sheet cancels). :meth:`set_value` and :meth:`set_range` emit nothing
+    to the parent (a side sheet cancels). Moving on after Esc during a drag starts the change
+    again, committed on release; a wheel change not yet committed when a drag starts becomes
+    part of that drag. :meth:`set_value` and :meth:`set_range` emit nothing
     unless asked. The accessible description carries the value text.
     """
 
@@ -607,6 +609,7 @@ class RulerSlider(QWidget):
     def _press(self, x: float, shift: bool) -> None:
         self.setFocus(Qt.FocusReason.MouseFocusReason)
         self._begin()
+        self._wheel_timer.stop()  # a pending wheel change joins the drag, committed on release
         self._dragging = True
         if shift:
             self._anchor = (x, self._value)
@@ -617,6 +620,7 @@ class RulerSlider(QWidget):
     def _move(self, x: float, shift: bool) -> None:
         if not self._dragging:
             return
+        self._begin()  # reopens the gesture after Esc during the drag
         if shift:
             if self._anchor is None:
                 self._anchor = (x, self._value)
@@ -647,6 +651,7 @@ class RulerSlider(QWidget):
         if key == Qt.Key.Key_Escape and self._commit_from is not None:
             old, self._commit_from = self._commit_from, None
             self._wheel_timer.stop()
+            self._anchor = None  # a Shift drag goes on from the restored value
             self._set(old)
             event.accept()
             return
@@ -867,6 +872,7 @@ class RangeRuler(QWidget):
     def mouseMoveEvent(self, event) -> None:  # noqa: N802 - Qt API
         if not self._dragging:
             return
+        self._begin()  # reopens the gesture after Esc during the drag
         x = event.position().x()
         if event.modifiers() & _SHIFT:
             if self._anchor is None:
@@ -896,6 +902,7 @@ class RangeRuler(QWidget):
             return
         if key == Qt.Key.Key_Escape and self._commit_from is not None:
             old, self._commit_from = self._commit_from, None
+            self._anchor = None  # a Shift drag goes on from the restored values
             self._values = list(old)
             self._after_change(emit=True)
             event.accept()
