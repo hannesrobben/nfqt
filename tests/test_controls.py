@@ -639,3 +639,63 @@ def test_everything_accepts_names(qtbot):
         widget.setObjectName(f"w{i}")
         widget.setAccessibleName(f"name {i}")
         assert widget.objectName() == f"w{i}" and widget.accessibleName() == f"name {i}"
+
+
+# ---------------------------------------------------------------- reference cycles (rule 7)
+
+
+_KEPT = []  # widgets found in a cycle, never collected
+
+
+def _freed_without_the_cycle_collector(make) -> bool:
+    """True when the widget made by ``make`` is freed by reference counting alone (see
+    test_image_ext: a cycle through a live widget corrupts the heap when it is collected)."""
+    import gc
+    import weakref
+
+    gc.collect()
+    gc.disable()
+    try:
+        widget = make()
+        ref = weakref.ref(widget)
+        del widget
+        if ref() is None:
+            return True
+        _KEPT.append(ref())  # keep the cycle reachable: the test fails instead of crashing
+        return False
+    finally:
+        gc.enable()
+
+
+def _used_ruler(show_buttons):
+    slider = RulerSlider(0, 10, step=1, show_buttons=show_buttons)
+    slider.resize(300, 80)
+    slider.show()
+    slider.set_marks([(5.0, "a", "accent")])
+    _mouse(slider.track, "press", slider.track.x_for(3.0))
+    _mouse(slider.track, "release", slider.track.x_for(3.0))
+    if show_buttons:
+        slider.plus_button.click()
+        slider.minus_button.click()
+    slider.grab()
+    return slider
+
+
+def _used_cards():
+    cards = ChoiceCards([CardOption("a", "A"), CardOption("b", "B", subtitle="b")])
+    cards.resize(300, 200)
+    cards.show()
+    card = cards.card("b")
+    _mouse(card, "press", 5, 5)
+    _mouse(card, "release", 5, 5)
+    cards.grab()
+    return cards
+
+
+@pytest.mark.parametrize("make", [
+    lambda: _used_ruler(False), lambda: _used_ruler(True), _used_cards,
+    lambda: RangeRuler(0, 10, step=1), lambda: SegmentedControl(OPTIONS),
+    lambda: NumberField(decimals=1, minimum=0, maximum=10, step=1),
+], ids=["ruler", "ruler_buttons", "cards", "range", "segmented", "number"])
+def test_controls_are_not_held_in_a_reference_cycle(qtbot, make):
+    assert _freed_without_the_cycle_collector(make)

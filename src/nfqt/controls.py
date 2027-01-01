@@ -266,7 +266,8 @@ class IconButton(QAbstractButton):
 class RulerTrack(QWidget):
     """The painted ruler of a :class:`RulerSlider`: ticks, marks and the red T handle.
 
-    It has no focus of its own; mouse input goes to the slider, which owns the value.
+    It has no focus of its own; mouse input goes to the slider, which owns the value. The
+    slider is its parent widget; the track keeps no Python reference to it (rule 7).
     """
 
     #: Horizontal room at each end, so the handle bar fits at the limits.
@@ -280,11 +281,15 @@ class RulerTrack(QWidget):
 
     def __init__(self, slider: RulerSlider):
         super().__init__(slider)
-        self.slider = slider
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.SizeHorCursor)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._update_height()
+
+    @property
+    def slider(self) -> RulerSlider:
+        """The :class:`RulerSlider` this track belongs to (its parent widget)."""
+        return self.parentWidget()
 
     def _update_height(self) -> None:
         texts = any(text for _, text, _ in self.slider.marks())
@@ -515,7 +520,7 @@ class RulerSlider(QWidget):
     def _make_button(self, glyph: str, sign: int) -> IconButton:
         button = IconButton(glyph, tokens=self.tokens, parent=self)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        button.clicked.connect(lambda: self._button_step(button, sign))
+        button.clicked.connect(self._on_plus_clicked if sign > 0 else self._on_minus_clicked)
         return button
 
     # public API -----------------------------------------------------------------------
@@ -599,6 +604,12 @@ class RulerSlider(QWidget):
 
     def _step_size(self, fine: bool) -> float:
         return self.fine_step if fine else self.step
+
+    def _on_minus_clicked(self) -> None:
+        self._button_step(self.minus_button, -1)
+
+    def _on_plus_clicked(self) -> None:
+        self._button_step(self.plus_button, +1)
 
     def _button_step(self, button: IconButton, sign: int) -> None:
         self._begin()
@@ -1451,7 +1462,8 @@ def _check_curves(curves: Sequence[Curve] | None, tokens: Tokens) -> list | None
 
 
 class _Card(QWidget):
-    """One painted card; selection and focus live in :class:`ChoiceCards`."""
+    """One painted card; selection and focus live in :class:`ChoiceCards`, its parent widget
+    (no Python reference back to it, rule 7)."""
 
     #: Height of the thumbnail box (mockup 4: 126 px at 2408 px width, i.e. 76 px).
     thumb_px = 76
@@ -1459,7 +1471,6 @@ class _Card(QWidget):
 
     def __init__(self, owner: ChoiceCards, option: CardOption):
         super().__init__(owner)
-        self.owner = owner
         self.option = option
         self.qimage = _to_qimage(option.image)
         self.curves = _check_curves(option.curves, owner.tokens)
@@ -1468,6 +1479,11 @@ class _Card(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_Hover, True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._fit()
+
+    @property
+    def owner(self) -> ChoiceCards:
+        """The :class:`ChoiceCards` of this card (its parent widget)."""
+        return self.parentWidget()
 
     def _lines(self) -> list[str]:
         return self.option.subtitle.split("\n") if self.option.subtitle else []
