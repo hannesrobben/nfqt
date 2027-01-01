@@ -221,3 +221,10 @@ Append-only work log (newest entry at the bottom).
 - **Tests:** none.
 - **Commits:** the following docs(todo) commit.
 - **Follow-ups:** –
+
+### 2027-01-01 22:58 CET — [Q21] Fixes of the OffAxisHolo P4 review
+- **Status:** done
+- **Changes:** `src/nfqt/image.py` (label tags on rect / point / polyline / mask only on request; a NanoFactorySystem caller broke), `src/nfqt/controls.py` (rest of a ruler drag committed after Esc or a wheel commit; back pointers of `RulerTrack`, `_Card` and the ruler buttons removed; `NumberField` Up/Down steps from the typed number), `src/nfqt/sheets.py` (`StageTile` / `TileBar` without back pointer and closures), `src/nfqt/palette.py` (rows report through signals); tests in `tests/test_controls.py`, `tests/test_image*.py`, `tests/test_sheets.py`, `tests/test_palette.py`.
+- **Tests:** full suite 292 passed; OffAxisHolo full suite 1834 passed, 19 skipped against this branch; NanoFactorySystem embedded test 2 passed.
+- **Commits:** `5883643`, `4ece752`, `a518782`, `b0207b0`, `21ad372`, `3da36a9`, merge `214cc99`.
+- **Follow-ups:** Q20 (visual differences from the mockups that live in nfqt).

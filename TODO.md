@@ -24,6 +24,17 @@ style. Q10–Q18 implement it; design and mockup numbers: OffAxisHolo `docs/gui/
   - Depends on: OffAxisHolo L11 (only one GUI so far; moves here when a second needs it)
   - Done when: kept in `offaxisholo.gui` until a second GUI needs a circle ROI; then moved here with tests.
 
+- [ ] Q20: Visual differences from the OffAxisHolo mockups that live in nfqt (found during OffAxisHolo P4) [phase: 6]
+  - Priority: low
+  - Size: M
+  - Depends on: Q10–Q15 (done)
+  - Done when: tile bar background uses `chrome_alt` (`sheets.py`); `i18n.fmt` writes the typographic minus U+2212; colour bar length
+    and no horizontal bar while a sheet is open (`image.py`); frames of the quantity segments; split divider width (`compare.py`);
+    palette overlay no longer covers the status line; "Fertig:" status text of `run_job(done=)`; `ChoiceCards` selected card with an ink
+    frame, elided clipped cards, denser ruler ticks (`controls.py`); label weight 500 (`forms.py` / `theme.py`); red line profile with
+    round handles. OffAxisHolo screenshots (`tools/gui_screenshots.py`) compared with mockups 1–11 show each item fixed or listed as a
+    deviation in OffAxisHolo DESIGN §16.2.
+
 - [ ] Q19: API gaps found while building the OffAxisHolo shell (found during OffAxisHolo L40–L45) [phase: 6]
   - Priority: low
   - Size: S
@@ -42,6 +53,7 @@ style. Q10–Q18 implement it; design and mockup numbers: OffAxisHolo `docs/gui/
 ## In Progress
 
 ## Done
+- [x] Q21: Fixes of the OffAxisHolo P4 review — 2027-01-01 — overlay label tags only on request (NanoFactorySystem caller), rest of a ruler drag committed after Esc or a wheel commit, back pointers and closures of `RulerTrack`, `_Card`, ruler buttons, `StageTile`, `TileBar` and palette rows removed (rule 7 reference cycles), `NumberField` Up/Down steps from the typed number — commits: `5883643`, `4ece752`, `a518782`, `b0207b0`, `21ad372`, `3da36a9`, merge `214cc99`.
 - [x] Q12: Controls of the redesign — 2026-12-27 — `controls`: `RulerSlider` (tick ruler, red T handle, ±, large value, Shift fine step), `RangeRuler`, `SegmentedControl`, `PinButton`, `NumberField`, `Badge`, `LinkButton`, `IconButton`, `ChoiceCards`, `SignedBar`, `DualRuler`; minimum target 24 px; numbers in the QLocale — commits: `ed3492e`.
 - [x] Q13: Side sheet, stage tile bar and command palette — 2026-12-27 — `sheets.SideSheet` (attach / detach, popout, badge, Esc / Ctrl+Enter, host dismisses after Apply), `TileBar`; `palette.CommandPalette` over a `PaletteProvider` (offscreen render matches mockup 3) — commits: `d5f89c0`, `ace20da`.
 - [x] Q14: ImageView extensions — 2026-12-27 — slim colour bar, scale bar, axes / read-out options, ColorMap input, circle / ellipse / text overlays with tags, named live profiles, tools, weak linking; fixed reference cycles that corrupted the heap on garbage collection; read-out label extractable by lupdate — commits: `1bfba89`, `4fbb603`, `fef8346`.
