@@ -1,0 +1,2 @@
+# Bundled third-party files are kept byte for byte (SHA-256 listed in the Q10 commit).
+src/nfqt/fonts/** -text

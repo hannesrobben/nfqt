@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "nfqt"
-version = "0.1.0"
+version = "0.2.0"
 description = "Domain-free Qt building blocks shared by the GUIs of offaxisholo, mira and nanofactorysystem"
 readme = "README.md"
 license = { text = "MIT" }
@@ -21,6 +21,9 @@ dev = ["pytest>=8", "pytest-qt>=4.4", "black", "ruff"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+nfqt = ["fonts/*.ttf", "fonts/OFL.txt", "translations/*.qm", "translations/*.ts"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

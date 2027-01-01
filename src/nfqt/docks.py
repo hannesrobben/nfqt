@@ -14,7 +14,7 @@ from __future__ import annotations
 import logging
 from collections import deque
 
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QT_TRANSLATE_NOOP, QCoreApplication, QObject, Qt, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QTextCursor
 from PySide6.QtWidgets import (QComboBox, QDockWidget, QFrame, QHBoxLayout, QMainWindow,
                                QPlainTextEdit, QPushButton, QScrollArea, QStyle, QVBoxLayout,
@@ -62,26 +62,31 @@ class LogDock(QDockWidget):
         Minimum level the handler receives.
     max_lines : int
         Older records are dropped above this count.
+    title : str, optional
+        Dock title (default: "Log", translated).
     """
 
-    #: The pane never gets smaller than this many text lines.
+    # The pane never gets smaller than this many text lines.
     MIN_LINES = 5
-    #: Height in text lines on a first start (no stored layout).
+    # Height in text lines on a first start (no stored layout).
     START_LINES = 8
-    #: Entries of the level filter: (label, minimum level shown).
-    FILTERS = (("All", logging.NOTSET), ("Warnings and errors", logging.WARNING),
-               ("Errors", logging.ERROR))
+    # Entries of the level filter: (label, minimum level shown). The labels are English source
+    # texts, marked for lupdate and translated in the context "LogDock" when shown (Q11).
+    FILTERS = ((QT_TRANSLATE_NOOP("LogDock", "All"), logging.NOTSET),
+               (QT_TRANSLATE_NOOP("LogDock", "Warnings and errors"), logging.WARNING),
+               (QT_TRANSLATE_NOOP("LogDock", "Errors"), logging.ERROR))
 
     def __init__(self, parent: QWidget | None = None, *, logger: logging.Logger | str | None = None,
-                 level: int = logging.INFO, max_lines: int = 5000, title: str = "Log"):
-        super().__init__(title, parent)
+                 level: int = logging.INFO, max_lines: int = 5000, title: str | None = None):
+        super().__init__(QCoreApplication.translate("LogDock", "Log") if title is None else title,
+                         parent)
         self.setObjectName("log_dock")
         self._records: deque[tuple[str, int]] = deque(maxlen=int(max_lines))
         self._shown_level = logging.NOTSET
         body = QWidget(self)
         self.filter_box = QComboBox(body)
         for label, _level in self.FILTERS:
-            self.filter_box.addItem(self.tr(label))
+            self.filter_box.addItem(QCoreApplication.translate("LogDock", label))
         self.filter_box.setToolTip(self.tr("Which records the log shows"))
         self.copy_button = QPushButton(self.tr("Copy all"), body)
         self.copy_button.setToolTip(self.tr("Copy the shown lines to the clipboard"))
@@ -195,7 +200,7 @@ def make_dock(window: QMainWindow, widget: QWidget, title: str, object_name: str
 
 def add_full_screen_action(widget: QWidget, shortcut: str = "F11") -> QAction:
     """Add a context-menu / shortcut action that toggles full screen of ``widget``'s window."""
-    action = QAction("Full screen", widget)
+    action = QAction(QCoreApplication.translate("docks", "Full screen"), widget)
     action.setShortcut(shortcut)
     action.setCheckable(True)
 

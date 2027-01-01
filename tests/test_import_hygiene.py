@@ -23,7 +23,8 @@ def test_no_repository_imports():
 
 
 def test_plain_import_loads_no_qt():
-    code = ("import sys, nfqt, nfqt.session, nfqt.export; "
+    code = ("import sys, nfqt, nfqt.session, nfqt.export, nfqt.tokens, nfqt.numbers, "
+            "nfqt.history, nfqt.table_io; "
             "print(any(m.startswith(('PySide6', 'pyqtgraph')) for m in sys.modules))")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                          cwd=SRC.parents[1], env={"PYTHONPATH": str(SRC.parent), **_env()})
