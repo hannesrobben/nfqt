@@ -130,11 +130,27 @@ class _SearchGlyph(QWidget):
 
 
 class PaletteRow(QFrame):
-    """One result row: title, subtitle, value, pin, "Open dialog" and the inline editor slot."""
+    """One result row: title, subtitle, value, pin, "Open dialog" and the inline editor slot.
+
+    The row keeps no Python reference to its palette (rule 7); it reports through signals that
+    the palette connects.
+
+    Signals
+    -------
+    pin_toggled(object, bool)
+        ``(key, pinned)`` when the pin button was toggled.
+    open_clicked(object)
+        Key of the entry when "Open dialog" was clicked.
+    pressed(object)
+        Key of the entry when the row was clicked.
+    """
+
+    pin_toggled = Signal(object, bool)
+    open_clicked = Signal(object)
+    pressed = Signal(object)
 
     def __init__(self, palette: CommandPalette, entry: PaletteEntry, query: str):
         super().__init__(palette.results)
-        self.palette = palette
         self.entry = entry
         self.tokens = palette.tokens
         self.current = False
@@ -160,13 +176,12 @@ class PaletteRow(QFrame):
         self.value_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.pin_button = PinButton(tokens=t, parent=self)
         self.pin_button.setChecked(entry.pinned)
-        self.pin_button.toggled.connect(
-            lambda pinned: palette.provider.set_pinned(entry.key, bool(pinned)))
+        self.pin_button.toggled.connect(self._on_pin_toggled)
         self.open_button = QPushButton(
             QCoreApplication.translate("CommandPalette", "Open dialog"), self)
         set_kind(self.open_button, "secondary")
         self.open_button.setMinimumHeight(MIN_TARGET_PX + 8)
-        self.open_button.clicked.connect(lambda: palette._open(entry.key))
+        self.open_button.clicked.connect(self._on_open_clicked)
         grid.addWidget(self.title_label, 0, 0)
         grid.addWidget(self.subtitle_label, 1, 0)
         grid.addWidget(self.value_label, 0, 1, 2, 1)
@@ -176,6 +191,12 @@ class PaletteRow(QFrame):
         self._grid = grid
         self.setAccessibleName(entry.title)
         self.set_value_text(entry.value_text)
+
+    def _on_pin_toggled(self, pinned: bool) -> None:
+        self.pin_toggled.emit(self.entry.key, bool(pinned))
+
+    def _on_open_clicked(self) -> None:
+        self.open_clicked.emit(self.entry.key)
 
     def set_value_text(self, text: str) -> None:
         """Show ``text`` as the value (and in the accessible description)."""
@@ -199,7 +220,7 @@ class PaletteRow(QFrame):
 
     def mousePressEvent(self, event) -> None:  # noqa: N802 - Qt API
         if event.button() == Qt.MouseButton.LeftButton:
-            self.palette.set_current(self.entry.key)
+            self.pressed.emit(self.entry.key)
             event.accept()
             return
         super().mousePressEvent(event)
@@ -291,7 +312,7 @@ class CommandPalette(QWidget):
         font = QFont(self.search_edit.font())
         font.setPointSizeF(t.font_title_pt + 2)
         self.search_edit.setFont(font)
-        self.search_edit.textChanged.connect(lambda text: self._search(text))
+        self.search_edit.textChanged.connect(self._on_text_changed)
         search.addWidget(self.search_edit, 1)
         self.close_button = IconButton("close", tokens=tokens, parent=self._search_row)
         self.close_button.setAccessibleName(QCoreApplication.translate("CommandPalette", "Close"))
@@ -434,6 +455,9 @@ class CommandPalette(QWidget):
             if entry.key in self._rows:
                 raise ValueError(f"the provider returned the key {entry.key!r} twice")
             row = PaletteRow(self, entry, text)
+            row.pin_toggled.connect(self._on_pin_toggled)
+            row.open_clicked.connect(self._open)
+            row.pressed.connect(self.set_current)
             self._results_layout.insertWidget(self._results_layout.count() - 1, row)
             row.show()  # the layout would only show it from the event loop
             self._rows[entry.key] = row
@@ -449,6 +473,12 @@ class CommandPalette(QWidget):
             return
         index = keys.index(self._current) if self._current in keys else 0
         self.set_current(keys[min(len(keys) - 1, max(0, index + delta))])
+
+    def _on_text_changed(self, text: str) -> None:
+        self._search(text)
+
+    def _on_pin_toggled(self, key: Any, pinned: bool) -> None:
+        self.provider.set_pinned(key, pinned)
 
     def _open(self, key: Any) -> None:
         self.dismiss()
