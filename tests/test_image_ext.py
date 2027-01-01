@@ -185,6 +185,25 @@ def test_circle_ellipse_text_dashed_fill_and_label_tags(qtbot):
             view.set_overlay([bad])
 
 
+def test_labels_of_the_old_kinds_draw_no_tag_without_a_tag_style(qtbot):
+    # Callers from before the tags (NanoFactorySystem camera panel) pass a label but no
+    # tag_style: one graphic per item, as before.
+    view = ImageView()
+    qtbot.addWidget(view)
+    view.set_image(np.zeros((20, 20)))
+    view.set_overlay([OverlayItem("rect", (0, 0, 2, 2), label="cell"),
+                      OverlayItem("polyline", ([0.0, 5.0], [0.0, 5.0]), label="a, b"),
+                      OverlayItem("point", (3.0, 3.0), label="p"),
+                      OverlayItem("mask", np.eye(20, dtype=bool), label="m")])
+    assert len(view.overlay_items) == 4
+    assert not any(isinstance(item, pg.TextItem) for item in view.overlay_items)
+    view.set_overlay([OverlayItem("circle", (5.0, 5.0, 2.0), label="1"),
+                      OverlayItem("text", (1.0, 1.0), label="t")])
+    circle, tag, text = view.overlay_items
+    assert _rgb(tag.fill.color()) == parse_hex(LIGHT.overlay_light)
+    assert _rgb(text.fill.color()) == parse_hex(LIGHT.overlay_light)
+
+
 # --------------------------------------------------------------------------------- scale bar
 @pytest.mark.parametrize("limit, expected", [(0.7, 0.5), (1.0, 1.0), (2.4, 2.0), (13.0, 10.0),
                                              (27.0, 20.0), (99.0, 50.0), (0.012, 0.01)])
