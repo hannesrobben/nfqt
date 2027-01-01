@@ -1252,7 +1252,9 @@ class NumberField(QLineEdit):
     decimals : int
         Decimals shown at least, as for :class:`RulerSlider`.
     step, fine_step : float
-        Up / Down keys; with Shift ``fine_step`` (default ``step / 10``).
+        Up / Down keys; with Shift ``fine_step`` (default ``step / 10``). A step starts from the
+        typed number when the text was edited (one commit from the last committed value);
+        invalid text refuses the step and stays.
     value : float, optional
         Start value; default 0 clamped into the range.
 
@@ -1374,8 +1376,18 @@ class NumberField(QLineEdit):
     def keyPressEvent(self, event) -> None:  # noqa: N802 - Qt API
         key = event.key()
         if key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            base = self._value
+            if not self._valid or self.text() != self.value_text():
+                # Step from the typed number, as a spin box does; invalid text stays and
+                # refuses the step.
+                result = self._parse()
+                if isinstance(result, str):
+                    self._mark(result)
+                    event.accept()
+                    return
+                base = result
             step = self.fine_step if event.modifiers() & _SHIFT else self.step
-            self.set_value(self._value + (step if key == Qt.Key.Key_Up else -step), emit=True)
+            self.set_value(base + (step if key == Qt.Key.Key_Up else -step), emit=True)
             event.accept()
             return
         if key == Qt.Key.Key_Escape and (not self._valid

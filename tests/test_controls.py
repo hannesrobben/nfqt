@@ -513,6 +513,28 @@ def test_number_field_steps_with_keys(qtbot, english):
     assert field.value() == 512 and committed.calls[-1][1] != 513
 
 
+def test_number_field_steps_from_the_typed_text(qtbot, english):
+    field = _field(qtbot, decimals=1, minimum=0, maximum=100, step=1)
+    field.set_value(10)
+    committed = Recorder(field.committed)
+    field.selectAll()
+    qtbot.keyClicks(field, "50")
+    qtbot.keyClick(field, Qt.Key.Key_Up)
+    assert field.value() == 51.0 and field.text() == "51.0"
+    assert committed.calls == [(10.0, 51.0)]
+
+
+def test_number_field_refuses_a_step_from_invalid_text(qtbot, english):
+    field = _field(qtbot, decimals=1, minimum=0, maximum=100, step=1)
+    field.set_value(10)
+    committed = Recorder(field.committed)
+    field.selectAll()
+    qtbot.keyClicks(field, "abc")
+    qtbot.keyClick(field, Qt.Key.Key_Up)
+    assert field.text() == "abc" and not field.is_valid() and field.toolTip()
+    assert field.value() == 10.0 and committed.calls == []
+
+
 def test_number_field_reads_and_writes_the_default_locale(qtbot, german):
     field = _field(qtbot, decimals=2)
     assert field.text() == "262,00"
